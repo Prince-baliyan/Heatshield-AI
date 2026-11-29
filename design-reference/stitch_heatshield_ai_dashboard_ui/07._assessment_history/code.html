@@ -1,0 +1,326 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assessment History — HeatShield-AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#2998F4',
+        'secondary-blue': '#56B8F5',
+        'light-blue': '#EAF6FF',
+        'cyan-accent': '#65D4EE',
+        'cyan-gradient-end': '#65C8F5',
+        'main-bg': '#F7F9FC',
+        'card-bg': '#FFFFFF',
+        'muted-bg': '#F2F5F9',
+        'border-subtle': '#E8EDF4',
+        'primary-text': '#172033',
+        'secondary-text': '#5A6577',
+        'muted-text': '#7B8495',
+        'success': '#22B573',
+        'success-bg': '#E9F9F1',
+        'success-text': '#127A4B',
+        'warning': '#F4B740',
+        'warning-bg': '#FFF8E6',
+        'warning-text': '#8F5F00',
+        'danger': '#EF5B64',
+        'danger-bg': '#FDECEE',
+        'danger-text': '#B8252F',
+        'primary': '#095FBD',
+        'primary-grad-end': '#1570D1',
+        'on-primary': '#FFFFFF',
+        'surface': '#F7F9FC',
+        'on-surface': '#172033',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#172033',
+        'surface-container': '#F2F5F9',
+        'on-surface-container': '#172033',
+        'outline': '#E8EDF4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'metric': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'metric-xl': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'metric-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-main-bg text-primary-text font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <header class="bg-card-bg border-b border-border-subtle sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+      <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-primary-grad-end flex items-center justify-center text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">thermostat</span>
+        </div>
+        <span class="font-headline text-title-md text-primary-text">HeatShield-AI</span>
+      </a>
+
+      <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">dashboard</span>
+          <span class="font-label text-label-md">Dashboard</span>
+        </a>
+        <a href="../analytics/Analytics.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">monitoring</span>
+          <span class="font-label text-label-md">Analytics</span>
+        </a>
+        <a href="../locations/Locations.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">map</span>
+          <span class="font-label text-label-md">Locations</span>
+        </a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">fact_check</span>
+          <span class="font-label text-label-md">Assessments</span>
+        </a>
+        <a href="../history/History.html" aria-current="page" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">history</span>
+          <span class="font-label text-label-md">History</span>
+        </a>
+        <a href="../reports/Reports.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">description</span>
+          <span class="font-label text-label-md">Reports</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <a href="../settings/Settings.html" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-muted-bg border border-border-subtle">
+          <span class="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary-grad-end text-on-primary flex items-center justify-center font-label text-label-sm">AK</span>
+          <span class="hidden sm:inline font-label text-label-md text-primary-text">A. Kulkarni</span>
+        </a>
+        <button type="button" onclick="document.getElementById(&#39;mobile-nav&#39;).classList.toggle(&#39;hidden&#39;)" aria-label="Toggle navigation menu" class="lg:hidden w-10 h-10 rounded-full bg-muted-bg border border-border-subtle flex items-center justify-center text-primary-text">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="hidden lg:hidden border-t border-border-subtle bg-card-bg px-4 py-3">
+      <div class="flex flex-col gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Dashboard</a>
+        <a href="../analytics/Analytics.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Analytics</a>
+        <a href="../locations/Locations.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Locations</a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Assessments</a>
+        <a href="../history/History.html" aria-current="page" class="px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md">History</a>
+        <a href="../reports/Reports.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Reports</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-gutter-lg">
+
+    <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
+      <div>
+        <div class="flex items-center gap-2.5 mb-1">
+          <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-primary-text">Assessment History</h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-light-blue text-primary font-label text-label-sm">Demo Data</span>
+        </div>
+        <p class="font-body text-body-md text-secondary-text">Search, filter, and inspect completed urban heat-risk evaluations.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-label text-label-sm text-secondary-text">Table State:</span>
+        <button type="button" onclick="setTableState(&#39;ready&#39;)" class="px-3 py-1 rounded-full bg-card-bg border border-border-subtle font-label text-label-sm hover:bg-light-blue">Data</button>
+        <button type="button" onclick="setTableState(&#39;loading&#39;)" class="px-3 py-1 rounded-full bg-card-bg border border-border-subtle font-label text-label-sm hover:bg-light-blue">Loading</button>
+        <button type="button" onclick="setTableState(&#39;empty&#39;)" class="px-3 py-1 rounded-full bg-card-bg border border-border-subtle font-label text-label-sm hover:bg-light-blue">Empty</button>
+        <button type="button" onclick="setTableState(&#39;error&#39;)" class="px-3 py-1 rounded-full bg-card-bg border border-border-subtle font-label text-label-sm hover:bg-danger-bg text-danger-text">Error</button>
+      </div>
+    </section>
+
+    <!-- Filters Bar -->
+    <section class="rounded-xl p-4 bg-card-bg border border-border-subtle shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <label class="relative flex items-center lg:col-span-2">
+        <span aria-hidden="true" class="material-symbols-outlined absolute left-3.5 text-muted-text text-title-md pointer-events-none">search</span>
+        <input id="hist-search" type="search" oninput="filterHistory()" placeholder="Search ID, city, or area..." class="w-full rounded-full border border-border-subtle bg-surface pl-10 pr-4 py-2 font-body text-body-md text-primary-text placeholder:text-muted-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      </label>
+      <select id="hist-city" onchange="filterHistory()" aria-label="City filter" class="rounded-full border border-border-subtle bg-surface px-4 py-2 font-body text-body-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <option value="all">All Cities</option>
+        <option value="Bengaluru">Bengaluru</option>
+        <option value="Chennai">Chennai</option>
+        <option value="Pune">Pune</option>
+        <option value="Hyderabad">Hyderabad</option>
+      </select>
+      <select id="hist-status" onchange="filterHistory()" aria-label="Status filter" class="rounded-full border border-border-subtle bg-surface px-4 py-2 font-body text-body-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <option value="all">All Results</option>
+        <option value="Low Risk">Low Risk</option>
+        <option value="Moderate Risk">Moderate Risk</option>
+        <option value="Elevated Risk">Elevated Risk</option>
+      </select>
+      <input type="date" value="2026-11-27" aria-label="Date range" class="rounded-full border border-border-subtle bg-surface px-4 py-2 font-body text-body-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    </section>
+
+    <!-- Table Card -->
+    <section class="rounded-xl bg-card-bg border border-border-subtle shadow-sm overflow-hidden">
+      <!-- Data Table -->
+      <div id="hist-table-wrap" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-muted-bg border-b border-border-subtle">
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text">Assessment ID</th>
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text">City</th>
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text">Area</th>
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text">Assessment Date</th>
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text">Result / Status</th>
+              <th scope="col" class="px-5 py-3.5 font-label text-label-md text-secondary-text text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="hist-tbody" class="divide-y divide-border-subtle">
+            <tr class="hist-row hover:bg-surface" data-city="Bengaluru" data-status="Moderate Risk">
+              <td class="px-5 py-3.5 font-mono text-mono-sm text-primary-text tabular-nums">HS-2026-0142</td>
+              <td class="px-5 py-3.5 font-body text-body-md text-secondary-text">Bengaluru</td>
+              <td class="px-5 py-3.5 font-label text-label-md text-primary-text">Indiranagar Sector</td>
+              <td class="px-5 py-3.5 font-body text-body-sm text-secondary-text tabular-nums">2026-11-27</td>
+              <td class="px-5 py-3.5"><span class="px-3 py-1 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Moderate Risk</span></td>
+              <td class="px-5 py-3.5 text-right"><a href="../results/Results.html" class="font-label text-label-md text-primary hover:underline">View Result</a></td>
+            </tr>
+            <tr class="hist-row hover:bg-surface" data-city="Chennai" data-status="Elevated Risk">
+              <td class="px-5 py-3.5 font-mono text-mono-sm text-primary-text tabular-nums">HS-2026-0141</td>
+              <td class="px-5 py-3.5 font-body text-body-md text-secondary-text">Chennai</td>
+              <td class="px-5 py-3.5 font-label text-label-md text-primary-text">T. Nagar Commercial</td>
+              <td class="px-5 py-3.5 font-body text-body-sm text-secondary-text tabular-nums">2026-11-26</td>
+              <td class="px-5 py-3.5"><span class="px-3 py-1 rounded-full bg-danger-bg text-danger-text font-label text-label-sm">Elevated Risk</span></td>
+              <td class="px-5 py-3.5 text-right"><a href="../results/Results.html" class="font-label text-label-md text-primary hover:underline">View Result</a></td>
+            </tr>
+            <tr class="hist-row hover:bg-surface" data-city="Pune" data-status="Low Risk">
+              <td class="px-5 py-3.5 font-mono text-mono-sm text-primary-text tabular-nums">HS-2026-0140</td>
+              <td class="px-5 py-3.5 font-body text-body-md text-secondary-text">Pune</td>
+              <td class="px-5 py-3.5 font-label text-label-md text-primary-text">Kothrud Residential</td>
+              <td class="px-5 py-3.5 font-body text-body-sm text-secondary-text tabular-nums">2026-11-25</td>
+              <td class="px-5 py-3.5"><span class="px-3 py-1 rounded-full bg-success-bg text-success-text font-label text-label-sm">Low Risk</span></td>
+              <td class="px-5 py-3.5 text-right"><a href="../results/Results.html" class="font-label text-label-md text-primary hover:underline">View Result</a></td>
+            </tr>
+            <tr class="hist-row hover:bg-surface" data-city="Hyderabad" data-status="Moderate Risk">
+              <td class="px-5 py-3.5 font-mono text-mono-sm text-primary-text tabular-nums">HS-2026-0139</td>
+              <td class="px-5 py-3.5 font-body text-body-md text-secondary-text">Hyderabad</td>
+              <td class="px-5 py-3.5 font-label text-label-md text-primary-text">Banjara Hills Zone</td>
+              <td class="px-5 py-3.5 font-body text-body-sm text-secondary-text tabular-nums">2026-11-24</td>
+              <td class="px-5 py-3.5"><span class="px-3 py-1 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Moderate Risk</span></td>
+              <td class="px-5 py-3.5 text-right"><a href="../results/Results.html" class="font-label text-label-md text-primary hover:underline">View Result</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Loading Skeleton -->
+      <div id="hist-loading" class="hidden p-8 flex flex-col gap-3">
+        <div class="h-8 rounded-md bg-muted-bg animate-pulse"></div>
+        <div class="h-8 rounded-md bg-muted-bg animate-pulse"></div>
+        <div class="h-8 rounded-md bg-muted-bg animate-pulse"></div>
+      </div>
+
+      <!-- Empty / No Results State -->
+      <div id="hist-empty" class="hidden p-12 text-center flex flex-col items-center gap-2">
+        <span class="material-symbols-outlined text-display-lg text-muted-text" aria-hidden="true">search_off</span>
+        <p class="font-title text-title-md text-primary-text">No matching assessments found</p>
+        <p class="font-body text-body-md text-secondary-text">Adjust your search or filter criteria, or run a new assessment.</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="hist-error" class="hidden p-12 text-center flex flex-col items-center gap-2">
+        <span class="material-symbols-outlined text-display-lg text-danger" aria-hidden="true">cloud_off</span>
+        <p class="font-title text-title-md text-danger-text">Unable to load assessment history</p>
+        <p class="font-body text-body-md text-secondary-text">Please verify your connection and retry.</p>
+      </div>
+
+      <!-- Pagination -->
+      <footer class="px-5 py-3.5 border-t border-border-subtle flex items-center justify-between gap-4">
+        <span class="font-body text-body-sm text-secondary-text">Showing 1–4 of 142 assessments</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="px-3 py-1.5 rounded-full bg-muted-bg text-secondary-text font-label text-label-sm">Previous</button>
+          <button type="button" class="px-3 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-sm">1</button>
+          <button type="button" class="px-3 py-1.5 rounded-full bg-muted-bg text-primary-text font-label text-label-sm">2</button>
+          <button type="button" class="px-3 py-1.5 rounded-full bg-muted-bg text-primary-text font-label text-label-sm">Next</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    function setTableState(state) {
+      document.getElementById('hist-table-wrap').classList.toggle('hidden', state !== 'ready');
+      document.getElementById('hist-loading').classList.toggle('hidden', state !== 'loading');
+      document.getElementById('hist-empty').classList.toggle('hidden', state !== 'empty');
+      document.getElementById('hist-error').classList.toggle('hidden', state !== 'error');
+    }
+
+    function filterHistory() {
+      const q = document.getElementById('hist-search').value.trim().toLowerCase();
+      const city = document.getElementById('hist-city').value;
+      const status = document.getElementById('hist-status').value;
+      let visible = 0;
+      document.querySelectorAll('.hist-row').forEach(r => {
+        const ok = (!q || r.textContent.toLowerCase().includes(q)) &&
+                   (city === 'all' || r.dataset.city === city) &&
+                   (status === 'all' || r.dataset.status === status);
+        r.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+      });
+      setTableState(visible === 0 ? 'empty' : 'ready');
+    }
+  </script>
+
+
+</body></html>

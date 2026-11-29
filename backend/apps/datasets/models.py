@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class DataSource(models.Model):
@@ -53,6 +54,7 @@ class Dataset(models.Model):
     file_hash = models.CharField(max_length=128, null=True, blank=True)
     transformation_notes = models.TextField(null=True, blank=True)
     is_active = models.BooleanField(default=False)
+    assessment_eligible = models.BooleanField(default=True)
 
     class Meta:
         db_table = "datasets"
@@ -76,6 +78,15 @@ class Dataset(models.Model):
             raise ValidationError(
                 {"coverage_end": "Coverage end cannot precede coverage start."}
             )
+        source = getattr(self, "source", None)
+        if (
+            self.is_active
+            and source is not None
+            and (source.approval_status or "").strip().upper() != "APPROVED"
+        ):
+            raise ValidationError(
+                {"source": "Active datasets require an approved data source."}
+            )
 
     def __str__(self):
         return f"{self.dataset_name} ({self.data_class})"
@@ -83,3 +94,83 @@ class Dataset(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+
+
+class DataIngestionRun(models.Model):
+    OPERATION_CHOICES = (
+        ("historical", "Historical archive import"),
+        ("forecast", "Forecast import"),
+    )
+    STATUS_CHOICES = (
+        ("RUNNING", "Running"),
+        ("SUCCEEDED", "Succeeded"),
+        ("PARTIAL", "Partial"),
+        ("FAILED", "Failed"),
+    )
+
+    source = models.ForeignKey(
+        DataSource,
+        on_delete=models.PROTECT,
+        related_name="ingestion_runs",
+    )
+    area = models.ForeignKey(
+        "cities.Area",
+        on_delete=models.PROTECT,
+        related_name="data_ingestion_runs",
+    )
+    dataset = models.ForeignKey(
+        Dataset,
+        on_delete=models.SET_NULL,
+        related_name="ingestion_runs",
+        null=True,
+        blank=True,
+    )
+    operation = models.CharField(max_length=20, choices=OPERATION_CHOICES)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="RUNNING",
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    request_url = models.TextField(blank=True)
+    response_hash = models.CharField(max_length=64, blank=True)
+    records_received = models.PositiveIntegerField(default=0)
+    records_created = models.PositiveIntegerField(default=0)
+    records_skipped = models.PositiveIntegerField(default=0)
+    records_invalid = models.PositiveIntegerField(default=0)
+    error_code = models.CharField(max_length=80, blank=True)
+    message = models.TextField(blank=True)
+    diagnostics = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "data_ingestion_runs"
+        indexes = [
+            models.Index(
+                fields=("area", "started_at"),
+                name="ix_ingestion_area_start",
+            ),
+            models.Index(
+                fields=("source", "status"),
+                name="ix_ingestion_source_status",
+            ),
+        ]
+        ordering = ("-started_at",)
+
+    def clean(self):
+        super().clean()
+        if self.completed_at is not None and self.completed_at < self.started_at:
+            raise ValidationError(
+                {"completed_at": "Completion time cannot precede start time."}
+            )
+        if not isinstance(self.diagnostics, dict):
+            raise ValidationError(
+                {"diagnostics": "Ingestion diagnostics must be a JSON object."}
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.source.source_name} {self.operation} ({self.status})"

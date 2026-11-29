@@ -1,7 +1,7 @@
 # HeatShield AI — Database Design
 
 **Database:** MySQL 8.0
-**Status:** Approved logical MVP schema represented in Django models; assessment migrations 0001 and 0002 are applied to the configured MySQL database.
+**Status:** Implemented MVP schema represented in Django models; all current migrations (`cities 0001`, `datasets 0001`, `indicators 0001–0002`, `assessments 0001–0004`) are applied to the configured MySQL database.
 **Depends on:** `PRD.md`, `SRS.md`, `ARCHITECTURE.md`
 
 ## 1. Design principles
@@ -63,7 +63,7 @@
 | `retrieved_at` | TIMESTAMP | Required for imported datasets |
 | `file_hash` | VARCHAR(128) | Nullable until file-based ingestion is used |
 | `transformation_notes` | TEXT | Nullable |
-| `is_active` | BOOLEAN | Required; default false until validation |
+| `is_active` | BOOLEAN | Required; default false; `is_active=True` requires an `APPROVED` source (`Dataset.clean()` and admin API) |
 
 ### `indicator_observations`
 | Field | Type | Rules |
@@ -85,9 +85,11 @@
 |---|---|---|
 | `id` | BIGINT | Primary key |
 | `area_id` | BIGINT | Required FK to `areas.id`; one run assesses one area |
+| `user_id` | BIGINT | Nullable FK to configured Django user (`PROTECT`); scopes non-staff reads/exports to the owning user |
 | `method_version` | VARCHAR(40) | Required |
 | `configuration_version` | VARCHAR(40) | Required for reproducibility |
 | `configuration_snapshot` | JSON | Nullable for assessments created before snapshot support; new runs store the exact scoring settings |
+| `assessment_warnings` | JSON | Nullable list of persisted assessment warning strings; immutable after creation |
 | `score` | DECIMAL(6,2) | Nullable if insufficient data |
 | `risk_category` | VARCHAR(30) | Nullable until thresholds are approved |
 | `data_coverage` | DECIMAL(5,2) | Nullable until defined |
@@ -150,6 +152,7 @@ erDiagram
     AREAS ||--o{ INDICATOR_OBSERVATIONS : has
     DATASETS ||--o{ INDICATOR_OBSERVATIONS : documents
     AREAS ||--o{ ASSESSMENT_RUNS : assessed_by
+    USERS ||--o{ ASSESSMENT_RUNS : owns
     ASSESSMENT_RUNS ||--o{ ASSESSMENT_INDICATORS : explains
     ASSESSMENT_RUNS ||--o{ ASSESSMENT_RECOMMENDATIONS : produces
     RECOMMENDATION_RULES ||--o{ ASSESSMENT_RECOMMENDATIONS : triggers

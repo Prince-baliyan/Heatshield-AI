@@ -3,6 +3,7 @@ import { AuthPage } from "./auth/AuthPage";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AppShell } from "./app/AppShell";
 import { AssessmentCreatePage } from "./app/AssessmentCreatePage";
+import { LocationsMonitoringPage } from "./app/LocationsMonitoringPage";
 import {
   AreaComparisonPage,
   AssessmentDetailPage,
@@ -10,7 +11,7 @@ import {
   DataSourcesPage,
   DatasetsPage,
   DashboardOverview,
-  LocationsPage,
+  ForecastRiskPage,
   ObservationsPage,
   ProfilePage,
   RecommendationsPage,
@@ -84,6 +85,8 @@ function ApplicationRoutes({ path }: { path: string }) {
 
   if (path === "/app" || path === "/app/") {
     page = <DashboardOverview />;
+  } else if (path === "/app/forecast-risk") {
+    page = <ForecastRiskPage />;
   } else if (path === "/app/assessments/new") {
     page = <AssessmentCreatePage />;
   } else if (path === "/app/assessments") {
@@ -93,7 +96,7 @@ function ApplicationRoutes({ path }: { path: string }) {
   } else if (path === "/app/recommendations") {
     page = <RecommendationsPage />;
   } else if (path === "/app/locations") {
-    page = <LocationsPage />;
+    page = <LocationsMonitoringPage />;
   } else if (path === "/app/compare") {
     page = <AreaComparisonPage />;
   } else if (path === "/app/data-sources") {
@@ -107,7 +110,7 @@ function ApplicationRoutes({ path }: { path: string }) {
   } else {
     page = (
       <div className="rounded-2xl border border-white/10 p-8 text-center">
-        <h2 className="text-xl font-semibold text-white">Page not found</h2>
+        <h1 className="text-xl font-semibold text-white">Page not found</h1>
         <p className="mt-2 text-sm text-slate-400">This application route does not exist.</p>
         <a href="/app" className="mt-5 inline-block text-sm text-cyan-200 hover:text-white">Return to overview</a>
       </div>
@@ -126,12 +129,17 @@ function AppContent() {
   if (path === "/app" || path.startsWith("/app/")) {
     return <ApplicationRoutes path={path} />;
   }
-  if (path === "/login" || path === "/register") {
+  if (path === "/forecast-risk") {
     return (
-      <PlatformShell>
-        <AuthPage mode={path === "/register" ? "register" : "login"} />
-      </PlatformShell>
+      <ProtectedApplication>
+        <AppShell path="/app/forecast-risk">
+          <ForecastRiskPage />
+        </AppShell>
+      </ProtectedApplication>
     );
+  }
+  if (path === "/login" || path === "/register") {
+    return <AuthPage mode={path === "/register" ? "register" : "login"} />;
   }
   if (path === "/") {
     return <PublicLandingPage />;

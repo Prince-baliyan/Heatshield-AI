@@ -27,7 +27,9 @@ The backend loads `backend/.env` using `python-dotenv`.
 | DATABASE_HOST | Database host | 127.0.0.1 |
 | DATABASE_PORT | MySQL port | 3306 |
 | TIME_ZONE | Application timezone | Asia/Kolkata |
-| MAX_OBSERVATION_AGE_DAYS | Maximum allowed age of stored observation periods, measured from `period_end` to the current local date; older records are excluded | 7 |
+| MAX_OBSERVATION_AGE_DAYS | Maximum allowed age of stored observation periods in `current` mode, measured from `period_end` to the current local date; older records are excluded | 7 |
+| HISTORICAL_OBSERVATION_MAX_AGE_DAYS | Maximum allowed age of stored observation periods in `historical` mode, measured from `period_end` to the current local date | 365 |
+| WEATHER_DATA_PROVIDER | Public weather provider selector (`demo` implemented; `imd` returns `400` unimplemented) | demo |
 | CORS_ALLOWED_ORIGINS | Permitted frontend origins | http://localhost:5173 |
 | CSRF_TRUSTED_ORIGINS | Origins allowed to submit CSRF-protected requests | http://localhost:5173,http://127.0.0.1:5173 |
 | DJANGO_SESSION_COOKIE_SECURE | Send session cookie only over HTTPS | False in development; True in production |

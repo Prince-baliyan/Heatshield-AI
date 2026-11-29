@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HeatShield AI Statewide District Report - #{{ run.pk }} {{ run.district_name }}</title>
+  <style>
+    @page { size: auto; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #172033; background: #ffffff; margin: 0; padding: 2rem; line-height: 1.45; }
+    @media print {
+      body { padding: 0; font-size: 11px; }
+      .no-print { display: none !important; }
+      .callout, .panel, .disclaimer, tr { break-inside: avoid; }
+    }
+    .header { border-bottom: 2px solid #095fbd; padding-bottom: 1rem; margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #095fbd; margin: 0 0 0.25rem; }
+    .title { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; }
+    .subtitle { font-size: 0.875rem; color: #5a6577; margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .print-btn { background: #095fbd; color: #ffffff; border: none; padding: 0.55rem 1rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.875rem; margin-bottom: 1.5rem; }
+    .metric-card { border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 0.875rem 1rem; background: #f8fafc; }
+    .metric-label { font-size: 0.72rem; font-weight: 600; color: #5a6577; text-transform: uppercase; }
+    .metric-value { font-size: 1.1rem; font-weight: 700; color: #0f172a; margin-top: 0.3rem; overflow-wrap: anywhere; }
+    .metric-value.not-calculated { color: #9a3412; font-size: 0.95rem; }
+    .callout { background: #fff8e6; border: 1px solid #fcd34d; border-radius: 0.625rem; padding: 0.9rem 1.1rem; font-size: 0.85rem; color: #78350f; margin-bottom: 1.25rem; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .panel { border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 1rem; background: #ffffff; }
+    .panel h2 { font-size: 0.95rem; margin: 0 0 0.75rem; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.4rem; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 0.82rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
+    th { background: #f1f5f9; font-weight: 600; color: #334155; font-size: 0.75rem; text-transform: uppercase; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; }
+    .muted { color: #5a6577; font-size: 0.76rem; }
+    .disclaimer { background: #fffbeb; border: 1px solid #fde68a; border-radius: 0.625rem; padding: 0.85rem 1rem; font-size: 0.76rem; color: #78350f; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <p class="eyebrow">HeatShield-AI Statewide District Assessment #{{ run.pk }} · {{ run.state_name }}</p>
+      <h1 class="title">{{ run.district_name }} District Assessment Report</h1>
+      <p class="subtitle">
+        ADM2 ID: {{ run.district_id }} · Mode: {{ mode_display }} · Run timestamp: {{ generated_at }}
+      </p>
+    </div>
+    <div class="no-print">
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  {% if is_insufficient %}
+  <div class="callout">
+    <strong>Why Hazard Score &amp; Category Were Not Calculated ({{ run.status }}):</strong>
+    <p style="margin: 0.35rem 0 0;">{{ readiness_blocker }}</p>
+  </div>
+  {% endif %}
+
+  <div class="grid">
+    <div class="metric-card">
+      <div class="metric-label">Status</div>
+      <div class="metric-value">{{ run.status }}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Heat Hazard Zone</div>
+      <div class="metric-value {% if is_insufficient %}not-calculated{% endif %}">{{ risk_display }}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Heat Index (NWS)</div>
+      <div class="metric-value {% if is_insufficient %}not-calculated{% endif %}">{{ heat_index_display }}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Data Class</div>
+      <div class="metric-value">{{ data_class_display }}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Data Coverage</div>
+      <div class="metric-value">{{ coverage_display }}</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <h2>A. Environmental Heat Hazard (Atmospheric Inputs)</h2>
+      <table>
+        <colgroup><col style="width: 44%;"><col style="width: 56%;"></colgroup>
+        <tbody>
+          <tr><th>Air Temperature</th><td class="mono">{{ temp_display }}</td></tr>
+          <tr><th>Apparent Temperature</th><td class="mono">{{ apparent_display }}</td></tr>
+          <tr><th>Relative Humidity</th><td class="mono">{{ humidity_display }}</td></tr>
+          <tr><th>Wind Speed</th><td class="mono">{{ wind_display }}</td></tr>
+          <tr><th>Weather Source</th><td>{{ weather_source_display }}</td></tr>
+          <tr><th>Weather Timestamp</th><td class="mono">{{ weather_timestamp_display }}</td></tr>
+          <tr><th>Retrieved Timestamp</th><td class="mono">{{ weather_retrieved_display }}</td></tr>
+          <tr><th>Spatial Sampling</th><td>{{ spatial_display }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>B &amp; C. WorldPop Demographics ({{ demo_year }}) — Exposure Only</h2>
+      <table>
+        <colgroup><col style="width: 46%;"><col style="width: 54%;"></colgroup>
+        <tbody>
+          <tr><th>Profile Status</th><td>{{ demo_status }}</td></tr>
+          <tr><th>Total Population</th><td class="mono">{{ total_pop_display }}</td></tr>
+          <tr><th>Population Density</th><td class="mono">{{ pop_density_display }}</td></tr>
+          <tr><th>Children (0–14 yrs)</th><td class="mono">{{ children_display }}</td></tr>
+          <tr><th>Working Age (15–59 yrs)</th><td class="mono">{{ working_display }}</td></tr>
+          <tr><th>Elderly (60+ yrs)</th><td class="mono">{{ elderly_display }}</td></tr>
+          <tr><th>Vulnerable Share (0–14 + 60+)</th><td class="mono">{{ vulnerable_display }}</td></tr>
+          <tr><th>Source &amp; Retrieved</th><td class="muted">{{ demo_source_display }}</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="margin: 0;">{{ separation_note }}</p>
+    </div>
+  </div>
+
+  <h2 style="font-size: 1.05rem; margin-bottom: 0.65rem;">Mitigation &amp; Action Recommendations</h2>
+  <table>
+    <colgroup><col style="width: 15%;"><col style="width: 28%;"><col style="width: 57%;"></colgroup>
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>Title</th>
+        <th>Recommendation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rec in recommendations %}
+      <tr>
+        <td><strong>{{ rec.priority }}</strong></td>
+        <td>{{ rec.title }}</td>
+        <td>{{ rec.recommendation_text }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="3" class="muted">NOT APPLICABLE — No recommendations generated because hazard scoring was NOT CALCULATED.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if warnings %}
+  <div class="disclaimer" style="margin-top: 1rem;">
+    <strong>Methodology &amp; Data-Class Notices ({{ run.method_version }}):</strong>
+    <ul style="margin: 0.4rem 0 0; padding-left: 1.25rem;">
+      {% for w in warnings %}
+      <li>{{ w }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</body>
+</html>

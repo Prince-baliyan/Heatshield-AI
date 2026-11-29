@@ -1,0 +1,645 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — HeatShield-AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#2998F4',
+        'secondary-blue': '#56B8F5',
+        'light-blue': '#EAF6FF',
+        'cyan-accent': '#65D4EE',
+        'cyan-gradient-end': '#65C8F5',
+        'main-bg': '#F7F9FC',
+        'card-bg': '#FFFFFF',
+        'muted-bg': '#F2F5F9',
+        'border-subtle': '#E8EDF4',
+        'primary-text': '#172033',
+        'secondary-text': '#5A6577',
+        'muted-text': '#7B8495',
+        'success': '#22B573',
+        'success-bg': '#E9F9F1',
+        'success-text': '#127A4B',
+        'warning': '#F4B740',
+        'warning-bg': '#FFF8E6',
+        'warning-text': '#8F5F00',
+        'danger': '#EF5B64',
+        'danger-bg': '#FDECEE',
+        'danger-text': '#B8252F',
+        'primary': '#095FBD',
+        'primary-grad-end': '#1570D1',
+        'on-primary': '#FFFFFF',
+        'surface': '#F7F9FC',
+        'on-surface': '#172033',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#172033',
+        'surface-container': '#F2F5F9',
+        'on-surface-container': '#172033',
+        'outline': '#E8EDF4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'metric': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'metric-xl': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'metric-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-main-bg text-primary-text font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Navigation Shell -->
+  <header class="bg-card-bg border-b border-border-subtle sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-lg">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-primary-grad-end flex items-center justify-center text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">thermostat</span>
+        </div>
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-primary-text">HeatShield-AI</span>
+      </a>
+
+      <!-- Desktop Pill Navigation -->
+      <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-1.5">
+        <a href="../dashboard/Dashboard.html" aria-current="page" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Dashboard</span>
+        </a>
+        <a href="../analytics/Analytics.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">monitoring</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Analytics</span>
+        </a>
+        <a href="../locations/Locations.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">map</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Locations</span>
+        </a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">fact_check</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Assessments</span>
+        </a>
+        <a href="../history/History.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">history</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">History</span>
+        </a>
+        <a href="../reports/Reports.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">description</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Reports</span>
+        </a>
+      </nav>
+
+      <!-- Right Controls: Notifications, Profile, Mobile Menu -->
+      <div class="flex items-center gap-2.5">
+        <div class="relative">
+          <button type="button" onclick="togglePopover(&#39;notif-popover&#39;)" aria-label="Notifications" class="relative w-10 h-10 rounded-full bg-muted-bg border border-border-subtle flex items-center justify-center text-primary-text hover:bg-light-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications</span>
+            <span class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary-blue" aria-hidden="true"></span>
+          </button>
+          <div id="notif-popover" class="hidden absolute right-0 mt-2 w-80 bg-card-bg border border-border-subtle rounded-xl shadow-lg p-4 z-40">
+            <div class="flex items-center justify-between mb-3">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-primary-text">Notifications</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Demo Data</span>
+            </div>
+            <ul class="flex flex-col gap-2.5">
+              <li class="p-2.5 rounded-lg bg-light-blue/60 border border-border-subtle">
+                <p data-design-text-token="label-md" class="font-label text-label-md text-primary-text">Missing Indicator Alert</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Andheri West Zone is missing Surface Albedo data.</p>
+              </li>
+              <li class="p-2.5 rounded-lg bg-muted-bg">
+                <p data-design-text-token="label-md" class="font-label text-label-md text-primary-text">Assessment HS-2026-0142</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Indiranagar Sector report is ready to export.</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="relative">
+          <button type="button" onclick="togglePopover(&#39;profile-popover&#39;)" aria-label="User profile menu" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-muted-bg border border-border-subtle hover:bg-light-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span class="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary-grad-end text-on-primary flex items-center justify-center font-label text-label-sm">AK</span>
+            <span class="hidden sm:inline font-label text-label-md text-primary-text">A. Kulkarni</span>
+            <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">expand_more</span>
+          </button>
+          <div id="profile-popover" class="hidden absolute right-0 mt-2 w-56 bg-card-bg border border-border-subtle rounded-xl shadow-lg p-2 z-40">
+            <div class="px-3 py-2 border-b border-border-subtle mb-1">
+              <p data-design-text-token="label-md" class="font-label text-label-md text-primary-text">Aarav Kulkarni</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Urban Analyst · Admin</p>
+            </div>
+            <a href="../admin/Admin.html" class="flex items-center gap-2 px-3 py-2 rounded-lg text-primary-text hover:bg-muted-bg font-body text-body-md">
+              <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">admin_panel_settings</span>
+              Admin Console
+            </a>
+            <a href="../settings/Settings.html" class="flex items-center gap-2 px-3 py-2 rounded-lg text-primary-text hover:bg-muted-bg font-body text-body-md">
+              <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">settings</span>
+              Settings
+            </a>
+            <a href="../login/Login.html" class="flex items-center gap-2 px-3 py-2 rounded-lg text-danger-text hover:bg-danger-bg font-body text-body-md">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">logout</span>
+              Sign Out
+            </a>
+          </div>
+        </div>
+
+        <button type="button" onclick="toggleMobileNav()" aria-label="Toggle navigation menu" class="lg:hidden w-10 h-10 rounded-full bg-muted-bg border border-border-subtle flex items-center justify-center text-primary-text">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <nav id="mobile-nav" aria-label="Mobile Navigation" class="hidden lg:hidden border-t border-border-subtle bg-card-bg px-4 py-3">
+      <div class="flex flex-col gap-1.5">
+        <a href="../dashboard/Dashboard.html" aria-current="page" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md">Dashboard</a>
+        <a href="../analytics/Analytics.html" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Analytics</a>
+        <a href="../locations/Locations.html" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Locations</a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Assessments</a>
+        <a href="../history/History.html" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md">History</a>
+        <a href="../reports/Reports.html" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Reports</a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-gutter-lg">
+
+    <!-- Page Header -->
+    <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+      <div>
+        <div class="flex items-center gap-2.5 mb-1">
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile lg:text-display-lg text-primary-text">Welcome back!</h1>
+          <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-light-blue text-primary font-label text-label-sm">Demo Data</span>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-secondary-text">Here&#39;s what&#39;s happening with urban heat assessment today.</p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <label class="relative flex items-center flex-1 sm:w-72">
+          <span aria-hidden="true" class="material-symbols-outlined absolute left-3.5 text-muted-text text-title-md pointer-events-none">search</span>
+          <input id="dash-search" type="search" oninput="filterDashboard(this.value)" placeholder="Search areas, assessments..." class="w-full rounded-full border border-border-subtle bg-card-bg pl-10 pr-4 py-2.5 font-body text-body-md text-primary-text placeholder:text-muted-text focus:border-primary focus:ring-2 focus:ring-light-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        </label>
+        <a href="../assessment-wizard/AssessmentWizard.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-sm hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">New Assessment</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Top Row: 2x2 Metrics (Left) + Area Readiness Overview (Center) + Indicator Availability (Right) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
+
+      <!-- Left: 2x2 Metric Cards -->
+      <div class="xl:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <!-- Primary Gradient Metric Card -->
+        <article data-component-id="card-hero" data-component-type="card" data-component-variant="hero" class="rounded-xl p-5 bg-gradient-to-br from-primary to-primary-grad-end text-on-primary shadow-sm flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-primary">Total Areas</span>
+            <span class="w-9 h-9 rounded-full bg-on-primary/20 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md text-on-primary" aria-hidden="true">location_city</span>
+            </span>
+          </div>
+          <div>
+            <p data-design-text-token="metric-xl" class="font-metric text-metric-xl text-on-primary tabular-nums">48</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-primary mt-1">Across 6 cities · Demo Data</p>
+          </div>
+        </article>
+
+        <!-- Assessment Ready Areas -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-secondary-text">Ready Areas</span>
+            <span class="w-9 h-9 rounded-full bg-light-blue text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified</span>
+            </span>
+          </div>
+          <div>
+            <p data-design-text-token="metric-xl" class="font-metric text-metric-xl text-primary-text tabular-nums">36</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-success-text mt-1">75% meet all thresholds</p>
+          </div>
+        </article>
+
+        <!-- Total Assessments -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-secondary-text">Assessments</span>
+            <span class="w-9 h-9 rounded-full bg-light-blue text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">assignment_turned_in</span>
+            </span>
+          </div>
+          <div>
+            <p data-design-text-token="metric-xl" class="font-metric text-metric-xl text-primary-text tabular-nums">142</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text mt-1">Rule-based runs logged</p>
+          </div>
+        </article>
+
+        <!-- Available Indicators -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-secondary-text">Indicators</span>
+            <span class="w-9 h-9 rounded-full bg-light-blue text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">layers</span>
+            </span>
+          </div>
+          <div>
+            <p data-design-text-token="metric-xl" class="font-metric text-metric-xl text-primary-text tabular-nums">6 / 6</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text mt-1">Core environmental inputs</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Center: Large Area Readiness Overview (Smooth Blue Area Chart) -->
+      <article class="xl:col-span-5 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+        <header class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary-text">Area Readiness Overview</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Ready areas over time (Demo Data)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select aria-label="Chart period" onchange="updateReadinessPeriod(this.value)" class="rounded-full border border-border-subtle bg-muted-bg px-3.5 py-1.5 font-label text-label-sm text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <option value="6m">Last 6 Months</option>
+              <option value="3m">Last 3 Months</option>
+            </select>
+            <a href="../analytics/Analytics.html" class="px-3.5 py-1.5 rounded-full bg-light-blue text-primary font-label text-label-sm hover:opacity-90">View Details</a>
+          </div>
+        </header>
+
+        <div class="relative w-full">
+          <svg viewBox="0 0 520 210" class="w-full h-52 overflow-visible" role="img" aria-label="Area Readiness Overview smooth blue area chart showing growth from 22 to 36 ready areas">
+            <defs>
+              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2998F4" stop-opacity="0.28"></stop>
+                <stop offset="100%" stop-color="#2998F4" stop-opacity="0.02"></stop>
+              </linearGradient>
+            </defs>
+            <!-- Grid lines -->
+            <line x1="36" y1="30" x2="504" y2="30" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+            <line x1="36" y1="75" x2="504" y2="75" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+            <line x1="36" y1="120" x2="504" y2="120" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+            <line x1="36" y1="165" x2="504" y2="165" stroke="#E8EDF4"></line>
+            <!-- Y labels -->
+            <text x="26" y="34" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">48</text>
+            <text x="26" y="79" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">36</text>
+            <text x="26" y="124" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">24</text>
+            <text x="26" y="169" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">12</text>
+            <!-- Area Fill -->
+            <path id="readiness-area" d="M 48 130 C 100 128, 130 105, 145 102 C 185 96, 210 112, 240 94 C 280 72, 310 82, 335 74 C 375 62, 410 56, 430 58 C 460 60, 480 48, 496 46 L 496 165 L 48 165 Z" fill="url(#areaGrad)"></path>
+            <!-- Smooth Line -->
+            <path id="readiness-line" d="M 48 130 C 100 128, 130 105, 145 102 C 185 96, 210 112, 240 94 C 280 72, 310 82, 335 74 C 375 62, 410 56, 430 58 C 460 60, 480 48, 496 46" fill="none" stroke="#2998F4" stroke-width="3" stroke-linecap="round"></path>
+            <!-- Data Points -->
+            <circle cx="48" cy="130" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+            <circle cx="145" cy="102" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+            <circle cx="240" cy="94" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+            <circle cx="335" cy="74" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+            <circle cx="430" cy="58" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+            <circle cx="496" cy="46" r="5" fill="#2998F4" stroke="#FFFFFF" stroke-width="2.5"></circle>
+            <!-- Tooltip Callout -->
+            <g transform="translate(418, 8)">
+              <rect x="0" y="0" width="84" height="26" rx="13" fill="#172033"></rect>
+              <text x="42" y="17" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="600" font-family="Inter">36 Ready</text>
+            </g>
+            <!-- X labels -->
+            <text x="48" y="188" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Jun</text>
+            <text x="145" y="188" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Jul</text>
+            <text x="240" y="188" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Aug</text>
+            <text x="335" y="188" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Sep</text>
+            <text x="430" y="188" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Oct</text>
+            <text x="496" y="188" text-anchor="middle" fill="#172033" font-weight="600" font-size="11" font-family="Inter">Nov</text>
+          </svg>
+        </div>
+      </article>
+
+      <!-- Right: Indicator Availability (Vertical Blue Bar Chart) -->
+      <article class="xl:col-span-3 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+        <header>
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary-text">Indicator Availability</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Available vs missing across 48 areas</p>
+        </header>
+
+        <svg viewBox="0 0 280 190" class="w-full h-48" role="img" aria-label="Vertical bar chart of indicator availability">
+          <defs>
+            <linearGradient id="barActive" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2998F4"></stop>
+              <stop offset="100%" stop-color="#65C8F5"></stop>
+            </linearGradient>
+          </defs>
+          <line x1="16" y1="150" x2="264" y2="150" stroke="#E8EDF4"></line>
+          <!-- Bar 1: LST -->
+          <rect x="24" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="24" y="42" width="24" height="108" rx="8" fill="url(#barActive)"></rect>
+          <text x="36" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">LST</text>
+          <!-- Bar 2: NDVI -->
+          <rect x="66" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="66" y="54" width="24" height="96" rx="8" fill="#56B8F5"></rect>
+          <text x="78" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">NDVI</text>
+          <!-- Bar 3: Impervious -->
+          <rect x="108" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="108" y="66" width="24" height="84" rx="8" fill="#56B8F5"></rect>
+          <text x="120" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">IMP</text>
+          <!-- Bar 4: Albedo (lowest) -->
+          <rect x="150" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="150" y="88" width="24" height="62" rx="8" fill="#65D4EE"></rect>
+          <text x="162" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">ALB</text>
+          <!-- Bar 5: Humidity -->
+          <rect x="192" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="192" y="48" width="24" height="102" rx="8" fill="#56B8F5"></rect>
+          <text x="204" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">HUM</text>
+          <!-- Bar 6: Canopy -->
+          <rect x="234" y="34" width="24" height="116" rx="8" fill="#EAF6FF"></rect>
+          <rect x="234" y="60" width="24" height="90" rx="8" fill="#56B8F5"></rect>
+          <text x="246" y="170" text-anchor="middle" fill="#5A6577" font-size="10" font-family="Inter">CAN</text>
+        </svg>
+
+        <div class="flex items-center justify-between text-body-sm text-secondary-text pt-2 border-t border-border-subtle">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-primary-blue"></span> Available</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-light-blue"></span> Missing</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Bottom Row: Recent Assessments (Left) + Recent Activities Table (Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+      <!-- Bottom Left: Recent Assessments -->
+      <article class="lg:col-span-5 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <header class="flex items-center justify-between gap-2">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary-text">Recent Assessments</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Latest deterministic runs (Demo Data)</p>
+          </div>
+          <a href="../history/History.html" class="font-label text-label-md text-primary hover:underline">View All</a>
+        </header>
+
+        <ul id="recent-assessments-list" class="flex flex-col gap-3">
+          <li class="searchable-item p-3.5 rounded-lg bg-surface border border-border-subtle flex items-center justify-between gap-3">
+            <div>
+              <a href="../results/Results.html" class="font-label text-label-lg text-primary-text hover:text-primary">Indiranagar Sector</a>
+              <p class="font-body text-body-sm text-secondary-text">Bengaluru · 2026-11-27</p>
+            </div>
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Moderate Risk</span>
+          </li>
+          <li class="searchable-item p-3.5 rounded-lg bg-surface border border-border-subtle flex items-center justify-between gap-3">
+            <div>
+              <a href="../results/Results.html" class="font-label text-label-lg text-primary-text hover:text-primary">T. Nagar Commercial</a>
+              <p class="font-body text-body-sm text-secondary-text">Chennai · 2026-11-26</p>
+            </div>
+            <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-danger-bg text-danger-text font-label text-label-sm">Elevated Risk</span>
+          </li>
+          <li class="searchable-item p-3.5 rounded-lg bg-surface border border-border-subtle flex items-center justify-between gap-3">
+            <div>
+              <a href="../results/Results.html" class="font-label text-label-lg text-primary-text hover:text-primary">Kothrud Residential</a>
+              <p class="font-body text-body-sm text-secondary-text">Pune · 2026-11-25</p>
+            </div>
+            <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-bg text-success-text font-label text-label-sm">Low Risk</span>
+          </li>
+          <li class="searchable-item p-3.5 rounded-lg bg-surface border border-border-subtle flex items-center justify-between gap-3">
+            <div>
+              <a href="../results/Results.html" class="font-label text-label-lg text-primary-text hover:text-primary">Banjara Hills Zone</a>
+              <p class="font-body text-body-sm text-secondary-text">Hyderabad · 2026-11-24</p>
+            </div>
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Moderate Risk</span>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Bottom Right: Recent Activities -->
+      <article class="lg:col-span-7 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <header class="flex items-center justify-between gap-2">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary-text">Recent Activities</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Audit log of assessment &amp; dataset actions</p>
+          </div>
+          <a href="../reports/Reports.html" class="px-3.5 py-1.5 rounded-full bg-muted-bg text-primary-text font-label text-label-sm hover:bg-light-blue">Export Log</a>
+        </header>
+
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="overflow-x-auto border border-border-subtle rounded-lg">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-muted-bg border-b border-border-subtle">
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-secondary-text">User</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-secondary-text">Action</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-secondary-text">Date</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-secondary-text">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle">
+              <tr class="searchable-item hover:bg-surface">
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">A. Kulkarni</td>
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">Ran assessment for Indiranagar Sector</td>
+                <td class="px-4 py-3 font-body text-body-sm text-secondary-text tabular-nums">Nov 27, 2026</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-success-bg text-success-text font-label text-label-sm">Completed</span></td>
+              </tr>
+              <tr class="searchable-item hover:bg-surface">
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">M. Nair</td>
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">Exported CSV for T. Nagar Commercial</td>
+                <td class="px-4 py-3 font-body text-body-sm text-secondary-text tabular-nums">Nov 26, 2026</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-light-blue text-primary font-label text-label-sm">Exported</span></td>
+              </tr>
+              <tr class="searchable-item hover:bg-surface">
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">System Audit</td>
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">Flagged stale Albedo in Andheri West</td>
+                <td class="px-4 py-3 font-body text-body-sm text-secondary-text tabular-nums">Nov 25, 2026</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Attention</span></td>
+              </tr>
+              <tr class="searchable-item hover:bg-surface">
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">R. Deshmukh</td>
+                <td class="px-4 py-3 font-body text-body-md text-primary-text">Validated Pune Municipal Baseline</td>
+                <td class="px-4 py-3 font-body text-body-sm text-secondary-text tabular-nums">Nov 24, 2026</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-success-bg text-success-text font-label text-label-sm">Verified</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Additional Section: Data Freshness Overview, Environmental Data Sources, Missing Data Alerts -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+      <!-- Data Freshness Overview -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-primary-text">Data Freshness Overview</h2>
+          <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">schedule</span>
+        </div>
+        <div class="flex flex-col gap-3">
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1">
+              <span class="text-primary-text">Fresh (≤ 30 days)</span>
+              <span class="font-label text-primary-text tabular-nums">34 areas (71%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-muted-bg overflow-hidden">
+              <div class="h-full bg-primary-blue rounded-full" style="width: 71%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1">
+              <span class="text-primary-text">Stale (&gt; 30 days)</span>
+              <span class="font-label text-warning-text tabular-nums">9 areas (19%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-muted-bg overflow-hidden">
+              <div class="h-full bg-warning rounded-full" style="width: 19%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1">
+              <span class="text-primary-text">Unavailable</span>
+              <span class="font-label text-danger-text tabular-nums">5 areas (10%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-muted-bg overflow-hidden">
+              <div class="h-full bg-danger rounded-full" style="width: 10%"></div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Environmental Data Sources -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-primary-text">Environmental Data Sources</h2>
+          <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">database</span>
+        </div>
+        <ul class="flex flex-col gap-2.5">
+          <li class="flex items-center justify-between p-2.5 rounded-lg bg-surface">
+            <div>
+              <p class="font-label text-label-md text-primary-text">Municipal Thermal Registry</p>
+              <p class="font-body text-body-sm text-secondary-text">LST &amp; Humidity snapshots</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-bg text-success-text font-label text-label-sm">Verified</span>
+          </li>
+          <li class="flex items-center justify-between p-2.5 rounded-lg bg-surface">
+            <div>
+              <p class="font-label text-label-md text-primary-text">Urban Land-Cover Catalog</p>
+              <p class="font-body text-body-sm text-secondary-text">NDVI, Imperviousness &amp; Canopy</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-bg text-success-text font-label text-label-sm">Verified</span>
+          </li>
+          <li class="flex items-center justify-between p-2.5 rounded-lg bg-surface">
+            <div>
+              <p class="font-label text-label-md text-primary-text">Surface Albedo Archive</p>
+              <p class="font-body text-body-sm text-secondary-text">Reflectance baseline dataset</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-warning-bg text-warning-text font-label text-label-sm">Partial</span>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Missing Data Alerts -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-primary-text">Missing Data Alerts</h2>
+          <span class="material-symbols-outlined text-danger text-title-md" aria-hidden="true">warning</span>
+        </div>
+        <ul class="flex flex-col gap-2.5">
+          <li class="p-3 rounded-lg bg-danger-bg/60 border border-danger/20">
+            <p class="font-label text-label-md text-danger-text">Andheri West Zone (Mumbai)</p>
+            <p class="font-body text-body-sm text-primary-text">Missing: Surface Albedo · Ineligible for assessment</p>
+          </li>
+          <li class="p-3 rounded-lg bg-warning-bg/70 border border-warning/30">
+            <p class="font-label text-label-md text-warning-text">Salt Lake Sector V (Kolkata)</p>
+            <p class="font-body text-body-sm text-primary-text">Stale: Canopy Cover (&gt; 45 days old)</p>
+          </li>
+        </ul>
+        <a href="../locations/Locations.html" class="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline">
+          Inspect all area gaps
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_forward</span>
+        </a>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    function togglePopover(id) {
+      const target = document.getElementById(id);
+      const others = ['notif-popover', 'profile-popover'].filter(p => p !== id);
+      others.forEach(o => document.getElementById(o)?.classList.add('hidden'));
+      target?.classList.toggle('hidden');
+    }
+
+    function toggleMobileNav() {
+      document.getElementById('mobile-nav')?.classList.toggle('hidden');
+    }
+
+    function filterDashboard(query) {
+      const q = query.trim().toLowerCase();
+      document.querySelectorAll('.searchable-item').forEach(el => {
+        el.style.display = !q || el.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function updateReadinessPeriod(period) {
+      const line = document.getElementById('readiness-line');
+      const area = document.getElementById('readiness-area');
+      if (period === '3m') {
+        line.setAttribute('d', 'M 48 110 C 110 95, 160 88, 220 82 C 290 74, 380 58, 496 46');
+        area.setAttribute('d', 'M 48 110 C 110 95, 160 88, 220 82 C 290 74, 380 58, 496 46 L 496 165 L 48 165 Z');
+      } else {
+        line.setAttribute('d', 'M 48 130 C 100 128, 130 105, 145 102 C 185 96, 210 112, 240 94 C 280 72, 310 82, 335 74 C 375 62, 410 56, 430 58 C 460 60, 480 48, 496 46');
+        area.setAttribute('d', 'M 48 130 C 100 128, 130 105, 145 102 C 185 96, 210 112, 240 94 C 280 72, 310 82, 335 74 C 375 62, 410 56, 430 58 C 460 60, 480 48, 496 46 L 496 165 L 48 165 Z');
+      }
+    }
+  </script>
+
+
+</body></html>

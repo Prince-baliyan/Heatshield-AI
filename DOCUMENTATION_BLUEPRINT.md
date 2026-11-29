@@ -10,7 +10,7 @@
 | 1 — Product foundation | `README.md`, `PROJECT_OVERVIEW.md`, `PRD.md`, `SRS.md`, `MVP_SCOPE.md` | Users, workflows, requirements and demo boundaries are agreed |
 | 2 — Technical design | `ARCHITECTURE.md`, `TECH_STACK.md`, `DATABASE.md`, `API_SPEC.md` | Component, database and API contracts agree |
 | 3 — Data and risk model | `DATA_SOURCES.md`, `DATA_DICTIONARY.md`, `AI_METHODOLOGY.md`, `RISK_SCORING.md` | Every score input has provenance, units, transformations and limitations |
-| 4 — Delivery and quality | `TASKS.md`, `TESTING.md`, `DEPLOYMENT.md`, `KNOWN_LIMITATIONS.md` | Work is assigned and demo is reproducible |
+| 4 — Delivery and quality | `TASKS.md` / `TASK_BREAKDOWN.md`, `TEST_STRATEGY.md`, `DEPLOYMENT.md`, `KNOWN_LIMITATIONS.md` | Work is assigned and demo is reproducible |
 | 5 — Change control | Update affected documents as implementation changes | Code, docs and demo claims remain aligned |
 
 ## Source-of-truth ownership
@@ -27,8 +27,8 @@
 - Field names/units/null handling: `DATA_DICTIONARY.md`
 - Method and model limitations: `AI_METHODOLOGY.md`
 - Formula, weights and thresholds: `RISK_SCORING.md`
-- Work status: `TASKS.md`
-- Verification: `TESTING.md`
+- Work status: `docs/TASK_BREAKDOWN.md`
+- Verification: `docs/TEST_STRATEGY.md`
 - Setup/deployment: `DEPLOYMENT.md`
 - Gaps/risks: `KNOWN_LIMITATIONS.md`
 
@@ -57,7 +57,7 @@
 | Initial scoring | Transparent indicator-based scoring |
 | Frontend direction | React + Vite + Tailwind CSS |
 | Backend direction | Python + Django REST Framework |
-| Mapping direction | Leaflet / React-Leaflet |
-| Processing | Pandas + NumPy |
+| Mapping direction | Representative point OSM embed + Grid Radar (`Leaflet / React-Leaflet` deferred) |
+| Processing | Pure Python `Decimal` scoring (`Pandas + NumPy` deferred) |
 
 Exact package versions, data providers, indicator weights, thresholds and schema are not frozen yet.

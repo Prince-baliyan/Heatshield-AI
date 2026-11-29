@@ -3,76 +3,79 @@ import { Badge, Button, Card } from "../ui";
 function HeatIntelligenceVisual() {
   return (
     <Card
-      className="relative isolate min-h-[390px] overflow-hidden p-5 sm:min-h-[440px]"
+      className="relative isolate min-h-[350px] overflow-hidden p-4 sm:min-h-[440px] sm:p-5"
+      role="group"
       aria-label="Illustrative urban heat intelligence visualization"
     >
-      <Badge variant="purple" className="absolute left-5 top-5 z-10">
-        Illustrative visualization
+      <Badge variant="orange" className="absolute left-5 top-5 z-10">
+        Conceptual illustration · not measured data
       </Badge>
 
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-80"
+        className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(circle at 55% 48%, rgba(255,113,57,0.28), transparent 13%), radial-gradient(circle at 50% 52%, rgba(168,85,247,0.24), transparent 32%), linear-gradient(145deg, rgba(34,211,238,0.05), transparent)",
+            "radial-gradient(circle at 55% 48%, rgba(244,183,64,0.2), transparent 18%), radial-gradient(circle at 50% 52%, rgba(41,152,244,0.1), transparent 44%)",
         }}
       />
 
       <svg
         aria-hidden="true"
-        viewBox="0 0 520 420"
-        className="absolute inset-x-3 bottom-3 h-[82%] w-[calc(100%-24px)]"
+        viewBox="0 0 560 390"
+        className="absolute inset-x-2 bottom-16 h-[76%] w-[calc(100%-16px)] sm:bottom-20"
         fill="none"
       >
         <defs>
-          <linearGradient id="city-grid" x1="70" y1="330" x2="430" y2="80">
-            <stop stopColor="#22D3EE" stopOpacity="0.5" />
-            <stop offset="0.5" stopColor="#A855F7" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#FF7139" stopOpacity="0.75" />
+          <linearGradient id="city-grid" x1="80" y1="320" x2="485" y2="80">
+            <stop stopColor="#A8D9FA" />
+            <stop offset="0.55" stopColor="#56B8F5" />
+            <stop offset="1" stopColor="#2998F4" />
           </linearGradient>
           <radialGradient id="heat-core">
-            <stop stopColor="#FF7139" stopOpacity="0.8" />
-            <stop offset="0.55" stopColor="#EC4899" stopOpacity="0.24" />
-            <stop offset="1" stopColor="#A855F7" stopOpacity="0" />
+            <stop stopColor="#F4B740" stopOpacity="0.38" />
+            <stop offset="0.65" stopColor="#F4B740" stopOpacity="0.12" />
+            <stop offset="1" stopColor="#F4B740" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="building-face" x1="0" x2="1" y1="0" y2="1">
+            <stop stopColor="#FFFFFF" />
+            <stop offset="1" stopColor="#D8EEFF" />
+          </linearGradient>
         </defs>
-        <g stroke="url(#city-grid)" strokeWidth="1">
-          <path d="M48 340 260 240l212 100M48 290l212-100 212 100M48 240l212-100 212 100M48 190l212-100 212 100" opacity="0.22" />
-          <path d="m90 360 120-226M180 390l92-276M280 390l4-276M380 360l-78-226" opacity="0.18" />
+        <ellipse cx="288" cy="210" rx="150" ry="116" fill="url(#heat-core)" />
+        <g stroke="#D7EAF7" strokeWidth="1">
+          <path d="m55 310 225-120 225 120M55 270l225-120 225 120M55 230l225-120 225 120M95 340l115-220m-20 240 80-260m75 260 8-260m85 240-70-220" />
         </g>
-        <ellipse cx="260" cy="225" rx="128" ry="128" fill="url(#heat-core)" />
-        <circle cx="260" cy="225" r="86" stroke="#C4B5FD" strokeOpacity="0.36" strokeWidth="1" />
-        <circle cx="260" cy="225" r="56" stroke="#22D3EE" strokeOpacity="0.42" strokeWidth="1" />
-        <circle cx="260" cy="225" r="8" fill="#FF7139" />
-        <g fill="#020617" stroke="#A855F7" strokeWidth="1">
-          <path d="M155 272v-58l28-14v58z" />
-          <path d="M192 296v-75l34-16v75z" />
-          <path d="M238 316v-94l38-18v94z" />
-          <path d="M288 300v-77l34-16v77z" />
-          <path d="M332 278v-58l29-14v58z" />
+        <path d="m94 313 190-101 185 101" stroke="#9CC8E8" strokeWidth="2" />
+        <g stroke="#A8CDE9" strokeWidth="1.5" fill="url(#building-face)">
+          <path d="M130 270v-83l34-18 34 18v83z" />
+          <path d="M204 292V164l42-22 42 22v128z" />
+          <path d="M294 294V125l48-25 48 25v169z" />
+          <path d="M393 269v-98l35-19 35 19v98z" />
         </g>
-        <g fill="#22D3EE">
-          <circle cx="169" cy="225" r="2.5" />
-          <circle cx="209" cy="210" r="2.5" />
-          <circle cx="257" cy="210" r="2.5" />
-          <circle cx="305" cy="215" r="2.5" />
-          <circle cx="346" cy="220" r="2.5" />
+        <g fill="#8CC9F4">
+          <path d="M140 199h10v12h-10zm18-10h10v12h-10zm18 10h10v12h-10zm38-13h12v14h-12zm22-12h12v14h-12zm22 12h12v14h-12zm-62 38h12v14h-12zm22-12h12v14h-12zm22 12h12v14h-12zm51-73h12v14h-12zm24-13h12v14h-12zm24 13h12v14h-12zm-60 39h12v14h-12zm24-13h12v14h-12zm24 13h12v14h-12zm45 11h10v12h-10zm20-11h10v12h-10zm20 11h10v12h-10z" />
         </g>
+        <g stroke="url(#city-grid)" strokeWidth="2">
+          <path d="M64 320h432M80 287h400M100 254h360" opacity=".8" />
+          <path d="m123 322 145-78m168 78-145-78" opacity=".55" />
+        </g>
+        <circle cx="285" cy="199" r="8" fill="#2998F4" stroke="#FFFFFF" strokeWidth="4" />
+        <circle cx="285" cy="199" r="21" stroke="#2998F4" strokeOpacity=".35" strokeWidth="2" />
       </svg>
 
-      <div className="absolute bottom-5 left-5 right-5 z-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="absolute bottom-4 left-4 right-4 z-10 grid grid-cols-2 gap-2 sm:bottom-5 sm:left-5 sm:right-5 sm:grid-cols-3 sm:gap-3">
         <div className="hs-glass rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-500">Framework</p>
-          <p className="mt-1 text-sm font-semibold text-slate-200">Evidence-aware</p>
+          <p className="text-[10px] uppercase tracking-[0.14em] text-muted-text">Framework</p>
+          <p className="mt-1 text-xs font-semibold text-primary-text sm:text-sm">Evidence-aware</p>
         </div>
         <div className="hs-glass rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-500">Data state</p>
-          <p className="mt-1 text-sm font-semibold text-slate-200">Unavailable</p>
+          <p className="text-[10px] uppercase tracking-[0.14em] text-muted-text">Data state</p>
+          <p className="mt-1 text-xs font-semibold text-primary-text sm:text-sm">No live heat layer</p>
         </div>
         <div className="hs-glass hidden rounded-xl p-3 sm:block">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-500">View mode</p>
-          <p className="mt-1 text-sm font-semibold text-slate-200">Conceptual</p>
+          <p className="text-[10px] uppercase tracking-[0.14em] text-muted-text">View mode</p>
+          <p className="mt-1 text-sm font-semibold text-primary-text">Conceptual</p>
         </div>
       </div>
     </Card>
@@ -93,11 +96,11 @@ export function HeroSection() {
     <section id="overview" className="relative overflow-hidden py-16 sm:py-20 lg:py-24">
       <div
         aria-hidden="true"
-        className="absolute left-[-12rem] top-8 h-80 w-80 rounded-full bg-violet-600/10 blur-3xl"
+        className="absolute left-[-12rem] top-8 h-80 w-80 rounded-full bg-primary-blue/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="absolute right-[-10rem] top-16 h-72 w-72 rounded-full bg-fuchsia-500/8 blur-3xl"
+        className="absolute right-[-10rem] top-16 h-72 w-72 rounded-full bg-secondary-blue/15 blur-3xl"
       />
 
       <div className="hs-page relative grid items-center gap-10 lg:grid-cols-[1.08fr_0.92fr]">

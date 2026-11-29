@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HeatShield AI Report - Assessment #{{ run.pk }}</title>
+  <style>
+    @page { size: auto; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #172033; background: #ffffff; margin: 0; padding: 2rem; line-height: 1.45; }
+    @media print {
+      body { padding: 0; font-size: 11px; }
+      .no-print { display: none !important; }
+      .callout, .provenance-box, .disclaimer, tr { break-inside: avoid; }
+    }
+    .header { border-bottom: 2px solid #095fbd; padding-bottom: 1rem; margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #095fbd; margin: 0 0 0.25rem; }
+    .title { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; }
+    .subtitle { font-size: 0.875rem; color: #5a6577; margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .print-btn { background: #095fbd; color: #ffffff; border: none; padding: 0.55rem 1rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .print-btn:hover { background: #1570d1; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.875rem; margin-bottom: 1.5rem; }
+    .metric-card { border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 0.875rem 1rem; background: #f8fafc; min-width: 0; }
+    .metric-label { font-size: 0.72rem; font-weight: 600; color: #5a6577; text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-value { font-size: 1.2rem; font-weight: 700; color: #0f172a; margin-top: 0.3rem; overflow-wrap: anywhere; }
+    .metric-value.not-calculated { font-size: 0.95rem; color: #9a3412; }
+    .metric-note { font-size: 0.72rem; color: #5a6577; margin-top: 0.25rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.7rem; font-weight: 700; margin-top: 0.35rem; border: 1px solid transparent; }
+    .badge-warn { background: #fff8e6; color: #8f5f00; border-color: #fde68a; }
+    .badge-ok { background: #e9f9f1; color: #127a4b; border-color: #a7f3d0; }
+    .badge-info { background: #eaf6ff; color: #095fbd; border-color: #bfdbfe; }
+    .callout { border-radius: 0.625rem; padding: 0.9rem 1.1rem; font-size: 0.85rem; margin-bottom: 1.25rem; }
+    .illustrative-banner { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+    .insufficient-banner { background: #fff8e6; border: 1px solid #fcd34d; color: #78350f; }
+    .callout h3 { margin: 0 0 0.4rem; font-size: 0.95rem; }
+    .callout ul { margin: 0.45rem 0 0; padding-left: 1.25rem; }
+    .callout li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
+    .provenance-box { border: 1px solid #e2e8f0; border-radius: 0.625rem; padding: 1rem 1.125rem; margin-bottom: 1.5rem; background: #ffffff; }
+    .provenance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem 1.25rem; font-size: 0.8rem; }
+    .prov-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: #5a6577; }
+    .prov-value { color: #0f172a; margin-top: 0.15rem; overflow-wrap: anywhere; word-break: break-word; }
+    .section-title { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin-top: 1.5rem; margin-bottom: 0.65rem; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.82rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.55rem 0.65rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
+    th { background: #f1f5f9; font-weight: 600; color: #334155; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; }
+    .muted { color: #5a6577; font-size: 0.76rem; }
+    .disclaimer { background: #fffbeb; border: 1px solid #fde68a; border-radius: 0.625rem; padding: 0.85rem 1rem; font-size: 0.76rem; color: #78350f; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <p class="eyebrow">HeatShield-AI · Assessment Report #{{ run.pk }}</p>
+      <h1 class="title">HeatShield AI Assessment Report</h1>
+      <p class="subtitle">{{ area_name }} ({{ city_name }}, {{ state_name }}) · Run timestamp: {{ generated_at }}</p>
+    </div>
+    <div class="no-print">
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  {% if is_illustrative %}
+  <div class="callout illustrative-banner">
+    <strong>Illustrative Demonstration Data:</strong>
+    This report uses synthetic demonstration inputs and provisional thresholds; it is not an observed weather assessment.
+  </div>
+  {% endif %}
+
+  {% if is_insufficient %}
+  <div class="callout insufficient-banner">
+    <h3>Why Vulnerability Score &amp; Risk Category Were Not Calculated</h3>
+    <p style="margin: 0;">
+      Assessment status is <strong>{{ status_display }}</strong> (data coverage: {{ coverage_display }}).
+      No vulnerability score, risk category, normalized indicator score, weight, or contribution was generated
+      because required indicator eligibility criteria were not satisfied. Missing or stale inputs are never converted to zero.
+    </p>
+    {% if missing_or_stale_indicators %}
+    <p style="margin: 0.45rem 0 0;"><strong>Affected indicators:</strong> {{ missing_or_stale_indicators|join:", " }}</p>
+    {% endif %}
+    {% if warnings %}
+    <ul>
+      {% for warning in warnings %}
+      <li>{{ warning }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="grid">
+    <div class="metric-card">
+      <div class="metric-label">Vulnerability Score</div>
+      <div class="metric-value {% if is_insufficient %}not-calculated{% endif %}">{{ score_display }}</div>
+      {% if not is_insufficient %}
+      <div class="metric-note">Provisional 0–100 index</div>
+      {% else %}
+      <div class="metric-note">Eligibility criteria unmet</div>
+      {% endif %}
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Risk Category</div>
+      <div class="metric-value {% if is_insufficient %}not-calculated{% else %}{% endif %}" style="font-size: 1rem;">{{ risk_category_display }}</div>
+      {% if category_is_provisional %}
+      <span class="badge badge-warn">Provisional (not scientifically validated)</span>
+      {% endif %}
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Status</div>
+      <div class="metric-value" style="font-size: 1rem;">{{ status_display }}</div>
+      <span class="badge {% if is_insufficient %}badge-warn{% else %}badge-ok{% endif %}">{{ run.status }}</span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Data Class</div>
+      <div class="metric-value" style="font-size: 1rem;">{{ data_class_display }}</div>
+      <span class="badge badge-info">{{ data_class }}</span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Data Coverage</div>
+      <div class="metric-value">{{ coverage_display }}</div>
+      <div class="metric-note">Configured indicator weights met</div>
+    </div>
+  </div>
+
+  <div class="provenance-box">
+    <div class="section-title" style="margin-top: 0;">Data Provenance &amp; Methodology</div>
+    <div class="provenance-grid">
+      <div>
+        <div class="prov-label">Data Source</div>
+        <div class="prov-value">{{ provenance.sources_display }}</div>
+      </div>
+      <div>
+        <div class="prov-label">Dataset</div>
+        <div class="prov-value">{{ provenance.datasets_display }}</div>
+      </div>
+      <div>
+        <div class="prov-label">Observation / Data Period</div>
+        <div class="prov-value mono">{{ provenance.periods_display }}</div>
+      </div>
+      <div>
+        <div class="prov-label">Retrieval Timestamp</div>
+        <div class="prov-value">{{ provenance.retrieved_display }}</div>
+      </div>
+      <div>
+        <div class="prov-label">Method &amp; Configuration</div>
+        <div class="prov-value mono">{{ method_version }} / {{ configuration_version }}</div>
+      </div>
+      <div>
+        <div class="prov-label">Representative Coordinates</div>
+        <div class="prov-value mono">{{ latitude_display }}, {{ longitude_display }}</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section-title">Contributing Indicators</h2>
+  <table>
+    <colgroup>
+      <col style="width: 15%;">
+      <col style="width: 12%;">
+      <col style="width: 12%;">
+      <col style="width: 10%;">
+      <col style="width: 12%;">
+      <col style="width: 11%;">
+      <col style="width: 28%;">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Indicator</th>
+        <th>Input Value</th>
+        <th>Normalized (0–1)</th>
+        <th>Weight</th>
+        <th>Contribution</th>
+        <th>Quality Status</th>
+        <th>Provenance &amp; Explanation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ind in indicators %}
+      <tr>
+        <td><strong>{{ ind.code }}</strong></td>
+        <td class="mono">{{ ind.value_display }}</td>
+        <td class="mono {% if ind.normalized_value == 'NOT CALCULATED' %}muted{% endif %}">{{ ind.normalized_value }}</td>
+        <td class="mono {% if ind.weight_used == 'NOT CALCULATED' %}muted{% endif %}">{{ ind.weight_used }}</td>
+        <td class="mono {% if ind.contribution == 'NOT CALCULATED' %}muted{% endif %}">{{ ind.contribution }}</td>
+        <td><strong>{{ ind.quality_status }}</strong></td>
+        <td class="muted">{{ ind.explanation }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7" class="muted">No indicator records were persisted for this assessment.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="section-title">Mitigation &amp; Action Recommendations</h2>
+  <table>
+    <colgroup>
+      <col style="width: 12%;">
+      <col style="width: 22%;">
+      <col style="width: 38%;">
+      <col style="width: 28%;">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>Action</th>
+        <th>Description</th>
+        <th>Diagnostic Trigger</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rec in recommendations %}
+      <tr>
+        <td><strong>{{ rec.priority }}</strong></td>
+        <td>{{ rec.title }}</td>
+        <td>{{ rec.recommendation_text }}</td>
+        <td class="muted">{{ rec.trigger_explanation }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="4" class="muted">
+          {% if is_insufficient %}
+          NOT APPLICABLE — No automated action rules fired because vulnerability scoring was NOT CALCULATED.
+          {% else %}
+          No automated recommendations matched the active assessment criteria.
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="disclaimer">
+    <strong>Decision-Support Notice &amp; Limitations:</strong>
+    This document is produced by HeatShield AI ({{ method_version }}) as a provisional decision-support prototype.
+    Vulnerability scores and categories reflect provisional thresholds and have not been scientifically validated for clinical medical advice,
+    casualty forecasting, or automated municipal dispatch. Representative coordinates ({{ latitude_display }}, {{ longitude_display }})
+    denote populated-place points only; municipal and ward polygons are not stored and are never invented.
+  </div>
+</body>
+</html>

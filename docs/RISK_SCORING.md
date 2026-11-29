@@ -1,6 +1,6 @@
 # Risk Scoring Framework
 
-**Status:** Provisional implementation documented below; no production weights, cut-offs, or scientifically validated risk categories have been approved.
+**Status:** Provisional implementation documented below; no production weights, cut-offs, or scientifically validated risk categories have been approved. Phase 1 compatibility review (2026-11-28) found Open-Meteo daily means unsuitable for this current configuration.
 
 ## MVP provisional weather configuration
 
@@ -19,6 +19,38 @@ The current backend implements a deterministic, provisional configuration so the
 > 2. **Unvalidated Bounds:** The provisional normalization bounds [25.0 °C, 45.0 °C] were calibrated around daytime ambient heat exposure / heat-wave conditions. They have **not been scientifically or epidemiologically validated for 24-hour daily mean temperature**.
 > 3. **Winter Incompatibility & Safe Failure:** In temperate or winter conditions (such as late November in Meerut, where authentic daily mean temperatures range from 18.0 °C to 19.5 °C), observations fall below the 25.0 °C lower bound. The engine treats out-of-bound inputs as `INVALID` rather than clipping them, correctly producing `INSUFFICIENT_DATA` with the warning: *"AIR_TEMPERATURE excluded because it is outside the provisional normalization bounds."*
 > 4. **Methodology Policy:** Scoring thresholds, input variables, freshness limits, and weights must not be relaxed or altered without an approved domain methodology decision backed by reference literature. Post-hackathon options include either re-calibrating bounds for daily mean temperature or ingesting `temperature_2m_max` (daily maximum temperature).
+
+### T112 assessment compatibility decision — NOT APPROVED
+
+The current stored assessment configuration requires both `AIR_TEMPERATURE`
+(`degree_celsius`) and `RELATIVE_HUMIDITY` (`percent`), with values from an
+identical date-only observation period. Current assessments permit observations
+up to 7 days old; historical mode uses a separate 365-day limit. The current
+provisional normalization uses 25–45 °C for temperature and 30–90% for
+humidity, weights 0.70/0.30, and requires 100% weighted coverage. Categories
+are labelled illustrative, with boundaries at 33.33 and 66.67.
+
+Open-Meteo's historical importer supplies provider-computed **daily means** of
+2 m temperature and relative humidity. Units and date-key alignment can be
+represented by the model, but that does not make the measurement semantics
+compatible. In particular, a 24-hour temperature mean is not the daytime heat
+exposure variable for which the provisional temperature bounds were intended;
+ordinary cool-period values also fall below the configured lower bound and are
+rejected. The humidity period is also a daily mean, not a contemporaneous
+humidity sample synchronized to a daytime maximum. The current dataset-level
+`assessment_eligible=False` default for these imports therefore remains in
+force. No score, weight, freshness limit, threshold, or assessment code was
+changed in this review.
+
+**Proposed methodology revision, not approved:** select one explicit heat
+exposure definition (for example a named daytime/maximum-temperature statistic
+with a clearly aligned humidity observation, or a separately defined daily-mean
+index); document units, source product, spatial/temporal support, normalization
+reference data, missingness, freshness, and uncertainty; calibrate and validate
+the bounds, weights, coverage, and categories with applicable local evidence
+and domain review; then issue a new versioned method/configuration. Do not
+relabel daily means, widen bounds, or enable imported datasets until that
+review and approval are recorded.
 
 For each configured indicator, the implementation computes \(z=(x-L)/(U-L)\). It does not clip out-of-range values; those inputs are marked `INVALID` and excluded. An input is eligible only when its unit matches the configured unit and its quality is `VALID`; `LOW_CONFIDENCE` is eligible only for `illustrative` data and is clearly labelled. `MISSING`, `INVALID`, `STALE`, `NOT_APPLICABLE`, and `PENDING_REVIEW` do not contribute.
 
@@ -112,7 +144,7 @@ The result is on a 0–100 scale only if all included normalized values are with
 
 1. Missing is not zero.
 2. Invalid observations are excluded.
-3. Records marked stale are excluded; no age-based stale threshold is implemented.
+3. Records marked stale or exceeding the configured age threshold (`MAX_OBSERVATION_AGE_DAYS`, default `7` for `current` mode; `HISTORICAL_OBSERVATION_MAX_AGE_DAYS`, default `365` for `historical` mode) are excluded.
 4. `NOT_APPLICABLE` inputs are excluded from eligible weight, but the approved denominator treatment is unresolved. The current provisional calculation retains their configured weight in the denominator, lowering coverage.
 5. Do not impute values in the MVP.
 6. Never show a numeric score when the current 100% minimum coverage rule is not met.
@@ -211,3 +243,25 @@ A scoring configuration may move from `DRAFT` to `APPROVED_FOR_DEMO` only when:
 - [ ] A reviewer has checked limitations and example outputs.
 
 `APPROVED_FOR_DEMO` does not mean scientifically validated or approved for public-sector operational decisions.
+
+## 10. 2026-11-28 methodology and Phase 1 decision
+
+Required indicators remain `AIR_TEMPERATURE` in `degree_celsius` and
+`RELATIVE_HUMIDITY` in `percent`. The existing observation period is date-only
+and requires identical temperature/humidity period-start and period-end values.
+Freshness is 7 days for normal assessments and 365 days in historical mode,
+measured from `period_end`. Stored observations require `VALID` quality and
+matching units.
+
+Normalization remains the unapproved provisional formula
+`(value - lower_bound) / (upper_bound - lower_bound)`, with no clipping:
+temperature `[25,45]` °C and humidity `[30,90]`%. Weights remain 0.70 and 0.30,
+minimum coverage remains 100%, and category boundaries remain 33.33 and 66.67.
+Missing, invalid, stale, out-of-range, mismatched-unit, and unapproved datasets
+do not contribute.
+
+The review explicitly did not change this method. Open-Meteo's provider-computed
+24-hour daily mean temperature is not equivalent to a daytime maximum or another
+explicitly documented heat-exposure statistic. Hourly observations may support
+maximum, mean, or exceeding-hours methods, but this is a separate method decision.
+Therefore imported Open-Meteo daily means remain `assessment_eligible=False`.

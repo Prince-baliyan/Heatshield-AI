@@ -5,13 +5,24 @@ from .readiness import compute_area_readiness
 
 
 class CitySerializer(serializers.ModelSerializer):
+    coverage = serializers.SerializerMethodField()
+
+    def get_coverage(self, obj):
+        return obj.coverage_summary
+
+    class Meta:
+        model = City
+        fields = ("id", "name", "state_name", "country_code", "status", "coverage")
+
+
+class AreaCitySerializer(serializers.ModelSerializer):
     class Meta:
         model = City
         fields = ("id", "name", "state_name", "country_code", "status")
 
 
 class AreaSerializer(serializers.ModelSerializer):
-    city = CitySerializer(read_only=True)
+    city = AreaCitySerializer(read_only=True)
     city_id = serializers.IntegerField(source="city.id", read_only=True)
     assessment_ready = serializers.SerializerMethodField()
     is_assessment_ready = serializers.SerializerMethodField()

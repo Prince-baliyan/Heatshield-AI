@@ -1,0 +1,274 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reporting Center — HeatShield-AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#2998F4',
+        'secondary-blue': '#56B8F5',
+        'light-blue': '#EAF6FF',
+        'cyan-accent': '#65D4EE',
+        'cyan-gradient-end': '#65C8F5',
+        'main-bg': '#F7F9FC',
+        'card-bg': '#FFFFFF',
+        'muted-bg': '#F2F5F9',
+        'border-subtle': '#E8EDF4',
+        'primary-text': '#172033',
+        'secondary-text': '#5A6577',
+        'muted-text': '#7B8495',
+        'success': '#22B573',
+        'success-bg': '#E9F9F1',
+        'success-text': '#127A4B',
+        'warning': '#F4B740',
+        'warning-bg': '#FFF8E6',
+        'warning-text': '#8F5F00',
+        'danger': '#EF5B64',
+        'danger-bg': '#FDECEE',
+        'danger-text': '#B8252F',
+        'primary': '#095FBD',
+        'primary-grad-end': '#1570D1',
+        'on-primary': '#FFFFFF',
+        'surface': '#F7F9FC',
+        'on-surface': '#172033',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#172033',
+        'surface-container': '#F2F5F9',
+        'on-surface-container': '#172033',
+        'outline': '#E8EDF4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'metric': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'metric-xl': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'metric-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-main-bg text-primary-text font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <header class="bg-card-bg border-b border-border-subtle sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+      <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-primary-grad-end flex items-center justify-center text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">thermostat</span>
+        </div>
+        <span class="font-headline text-title-md text-primary-text">HeatShield-AI</span>
+      </a>
+
+      <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">dashboard</span>
+          <span class="font-label text-label-md">Dashboard</span>
+        </a>
+        <a href="../analytics/Analytics.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">monitoring</span>
+          <span class="font-label text-label-md">Analytics</span>
+        </a>
+        <a href="../locations/Locations.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">map</span>
+          <span class="font-label text-label-md">Locations</span>
+        </a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">fact_check</span>
+          <span class="font-label text-label-md">Assessments</span>
+        </a>
+        <a href="../history/History.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">history</span>
+          <span class="font-label text-label-md">History</span>
+        </a>
+        <a href="../reports/Reports.html" aria-current="page" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">description</span>
+          <span class="font-label text-label-md">Reports</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <a href="../settings/Settings.html" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-muted-bg border border-border-subtle">
+          <span class="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary-grad-end text-on-primary flex items-center justify-center font-label text-label-sm">AK</span>
+          <span class="hidden sm:inline font-label text-label-md text-primary-text">A. Kulkarni</span>
+        </a>
+        <button type="button" onclick="document.getElementById(&#39;mobile-nav&#39;).classList.toggle(&#39;hidden&#39;)" aria-label="Toggle navigation menu" class="lg:hidden w-10 h-10 rounded-full bg-muted-bg border border-border-subtle flex items-center justify-center text-primary-text">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="hidden lg:hidden border-t border-border-subtle bg-card-bg px-4 py-3">
+      <div class="flex flex-col gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Dashboard</a>
+        <a href="../analytics/Analytics.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Analytics</a>
+        <a href="../locations/Locations.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Locations</a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Assessments</a>
+        <a href="../history/History.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">History</a>
+        <a href="../reports/Reports.html" aria-current="page" class="px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md">Reports</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-gutter-lg">
+
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2.5 mb-1">
+          <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-primary-text">Reporting Center</h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-light-blue text-primary font-label text-label-sm">Demo Data</span>
+        </div>
+        <p class="font-body text-body-md text-secondary-text">Generate and export assessment-specific reports or area readiness summaries.</p>
+      </div>
+    </header>
+
+    <!-- Notification Banner -->
+    <div id="rep-toast" class="hidden p-3.5 rounded-xl border font-label text-label-md"></div>
+
+    <!-- Two Categories -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+
+      <!-- Category 1: Assessment Reports -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-5">
+        <div class="flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-light-blue text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">assignment</span>
+            </div>
+            <div>
+              <h2 class="font-headline text-headline-md text-primary-text">Assessment Reports</h2>
+              <p class="font-body text-body-sm text-secondary-text">Assessment-specific deterministic output &amp; methodology</p>
+            </div>
+          </div>
+
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-primary-text">Select Assessment</span>
+            <select id="rep-assessment" class="rounded-md border border-border-subtle bg-surface px-3.5 py-2.5 font-body text-body-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <option>HS-2026-0142 — Indiranagar Sector (Bengaluru)</option>
+              <option>HS-2026-0141 — T. Nagar Commercial (Chennai)</option>
+              <option>HS-2026-0140 — Kothrud Residential (Pune)</option>
+            </select>
+          </label>
+
+          <div class="p-4 rounded-lg bg-surface border border-border-subtle text-body-sm text-secondary-text flex flex-col gap-1">
+            <p><strong class="text-primary-text">Includes:</strong> Assessment ID, deterministic outcome, indicator breakdown, data sources, freshness, and limitations.</p>
+          </div>
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-2.5 pt-4 border-t border-border-subtle">
+          <button type="button" onclick="exportReport(&#39;Assessment CSV&#39;)" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md shadow-sm">Export CSV</button>
+          <button type="button" onclick="exportReport(&#39;Assessment HTML&#39;)" class="px-5 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md hover:bg-light-blue">Export HTML</button>
+          <a href="../results/Results.html" class="px-4 py-2.5 rounded-full text-primary font-label text-label-md hover:underline">Preview Details</a>
+        </footer>
+      </article>
+
+      <!-- Category 2: Area Summary Reports -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-5">
+        <div class="flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-light-blue text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">location_city</span>
+            </div>
+            <div>
+              <h2 class="font-headline text-headline-md text-primary-text">Area Summary Reports</h2>
+              <p class="font-body text-body-sm text-secondary-text">Readiness, indicator gaps, provenance &amp; classification</p>
+            </div>
+          </div>
+
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-primary-text">Select Area</span>
+            <select id="rep-area" class="rounded-md border border-border-subtle bg-surface px-3.5 py-2.5 font-body text-body-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <option>Indiranagar Sector — Bengaluru (Ready)</option>
+              <option>Andheri West Zone — Mumbai (Incomplete)</option>
+              <option>Kothrud Residential — Pune (Stale Warning)</option>
+            </select>
+          </label>
+
+          <div class="p-4 rounded-lg bg-surface border border-border-subtle text-body-sm text-secondary-text flex flex-col gap-1.5">
+            <p><strong class="text-primary-text">Includes:</strong> Area identity, city coverage context, indicator availability, missing/invalid/stale indicators, data provenance, classification, limitations, and generation time.</p>
+          </div>
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-2.5 pt-4 border-t border-border-subtle">
+          <button type="button" onclick="exportReport(&#39;Area Summary CSV&#39;)" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md shadow-sm">Export CSV</button>
+          <button type="button" onclick="exportReport(&#39;Area Summary HTML&#39;)" class="px-5 py-2.5 rounded-full bg-muted-bg text-primary-text font-label text-label-md hover:bg-light-blue">Export HTML</button>
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    function exportReport(label) {
+      const toast = document.getElementById('rep-toast');
+      toast.className = 'p-3.5 rounded-xl bg-light-blue border border-primary-blue/30 text-primary font-label text-label-md';
+      toast.textContent = `Generating ${label}...`;
+      setTimeout(() => {
+        toast.className = 'p-3.5 rounded-xl bg-success-bg border border-success/30 text-success-text font-label text-label-md';
+        toast.textContent = `${label} generated successfully (Demo Data · 2026-11-27).`;
+      }, 450);
+    }
+  </script>
+
+
+</body></html>

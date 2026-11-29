@@ -21,7 +21,7 @@ const capabilities: Capability[] = [
     number: "02",
     title: "Provenance-aware data",
     description:
-      "Provider responses expose source and data-class information. The configured demo weather provider is illustrative, not observed weather.",
+      "Weather forecasts, reanalysis archives, and stored observations expose their source, timestamps, and eligibility class transparently without substituting demo numbers.",
     accent: "cyan",
     icon: "area",
   },

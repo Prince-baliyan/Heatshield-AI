@@ -137,6 +137,13 @@ class AssessmentIndicator(models.Model):
         on_delete=models.CASCADE,
         related_name="assessment_indicators",
     )
+    source_observation = models.ForeignKey(
+        "indicators.IndicatorObservation",
+        on_delete=models.SET_NULL,
+        related_name="assessment_snapshots",
+        null=True,
+        blank=True,
+    )
     indicator_code = models.CharField(max_length=100)
     input_value_numeric = models.DecimalField(
         max_digits=16,
@@ -342,6 +349,105 @@ class AssessmentIdempotencyRecord(models.Model):
             raise ValidationError(
                 {"key": "Idempotency key must be 1-128 URL-safe characters."}
             )
+
+
+class DistrictAssessment(models.Model):
+    """Persisted district-level heat hazard + demographic exposure assessment across all ADM2 districts."""
+
+    MODE_CHOICES = (
+        ("forecast", "Current / Forecast"),
+        ("historical", "Historical Weather (Reanalysis)"),
+        ("observational", "Ground Observations"),
+    )
+    DATA_CLASS_CHOICES = (
+        ("forecast", "Forecast"),
+        ("historical_reanalysis", "Historical Reanalysis"),
+        ("observed", "Observed"),
+        ("unavailable", "Unavailable"),
+    )
+    STATUS_CHOICES = (
+        ("SCORED", "Scored"),
+        ("INSUFFICIENT_DATA", "Insufficient data"),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="district_assessments",
+        null=True,
+        blank=True,
+    )
+    state_name = models.CharField(max_length=120, default="Uttar Pradesh")
+    district_id = models.CharField(max_length=64)
+    district_name = models.CharField(max_length=150)
+    district_iso = models.CharField(max_length=32, blank=True, default="")
+    assessment_mode = models.CharField(max_length=20, choices=MODE_CHOICES, default="forecast")
+    horizon_hours = models.PositiveIntegerField(null=True, blank=True)
+    observation_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES)
+    method_version = models.CharField(max_length=60, default="district-heat-hazard-v1")
+    data_class = models.CharField(max_length=30, choices=DATA_CLASS_CHOICES)
+    data_coverage = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    data_quality = models.CharField(max_length=20, default="UNAVAILABLE")
+
+    # A. Environmental Heat Hazard
+    temperature_c = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    apparent_temperature_c = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    relative_humidity_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    wind_speed_kmh = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    heat_index_c = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    risk_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    risk_zone = models.CharField(max_length=16, default="GREY")
+    risk_category = models.CharField(max_length=40, default="No valid data")
+    weather_source = models.CharField(max_length=200, blank=True, default="")
+    weather_timestamp = models.DateTimeField(null=True, blank=True)
+    weather_retrieved_at = models.DateTimeField(null=True, blank=True)
+    spatial_method = models.CharField(max_length=120, blank=True, default="")
+    sample_point_count = models.PositiveIntegerField(default=0)
+    valid_sample_count = models.PositiveIntegerField(default=0)
+
+    # B & C. Human Population Exposure & Age-Related Vulnerability (kept strictly separate from hazard)
+    demographic_status = models.CharField(max_length=20, default="UNAVAILABLE")
+    total_population = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    population_density = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    children_population = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    working_age_population = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    elderly_population = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    children_percentage = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    working_age_percentage = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    elderly_percentage = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    vulnerable_percentage = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    demographic_source = models.CharField(max_length=200, blank=True, default="")
+    demographic_year = models.PositiveIntegerField(null=True, blank=True)
+    demographic_retrieved_at = models.DateTimeField(null=True, blank=True)
+
+    recommendations = models.JSONField(default=list, blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+    readiness_details = models.JSONField(default=dict, blank=True)
+    run_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "district_assessments"
+        indexes = [
+            models.Index(fields=("district_id", "run_at"), name="ix_dist_assess_id_run"),
+            models.Index(fields=("state_name", "district_name"), name="ix_dist_assess_state_name"),
+        ]
+        ordering = ("-run_at", "-pk")
+
+    def clean(self):
+        super().clean()
+        self.state_name = (self.state_name or "").strip() or "Uttar Pradesh"
+        self.district_id = (self.district_id or "").strip()
+        self.district_name = (self.district_name or "").strip()
+        if not self.district_id or not self.district_name:
+            raise ValidationError({"district_id": "District ID and name are required."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"District Assessment: {self.district_name} ({self.status})"
         if not re.fullmatch(r"[0-9a-f]{64}", self.request_fingerprint or ""):
             raise ValidationError(
                 {"request_fingerprint": "Request fingerprint must be a SHA-256 hex digest."}

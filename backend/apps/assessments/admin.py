@@ -5,6 +5,7 @@ from .models import (
     AssessmentIndicator,
     AssessmentRecommendation,
     AssessmentRun,
+    DistrictAssessment,
     RecommendationRule,
 )
 
@@ -137,3 +138,22 @@ class AssessmentIdempotencyRecordAdmin(HistoricalRecordAdmin):
     show_full_result_count = False
     readonly_fields = ("id", "user", "key", "assessment_run")
     exclude = ("request_fingerprint",)
+
+
+@admin.register(DistrictAssessment)
+class DistrictAssessmentAdmin(HistoricalRecordAdmin):
+    list_display = (
+        "id",
+        "district_name",
+        "state_name",
+        "assessment_mode",
+        "horizon_hours",
+        "status",
+        "risk_zone",
+        "heat_index_c",
+        "run_at",
+    )
+    search_fields = ("=id", "district_name", "district_id", "state_name", "risk_category")
+    list_filter = ("status", "assessment_mode", "risk_zone", "data_class", ("run_at", admin.DateFieldListFilter))
+    ordering = ("-run_at", "-id")
+    readonly_fields = tuple(field.name for field in DistrictAssessment._meta.fields)

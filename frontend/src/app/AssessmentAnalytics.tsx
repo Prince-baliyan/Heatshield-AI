@@ -68,6 +68,20 @@ function readableStatus(value: string) {
   return value.replaceAll("_", " ").toLowerCase();
 }
 
+function parseExplanationMetadata(explanation: string): {
+  source: string | null;
+  period: string | null;
+} {
+  const sourceMatch = explanation.match(/^[^:]+:\s*(.+?);\s*data class\s+/i);
+  const periodMatch = explanation.match(/;\s*period\s+([^.;]+(?:\s+to\s+[^.;]+)?)/i);
+  const source = sourceMatch?.[1]?.trim() ?? null;
+  const period = periodMatch?.[1]?.trim() ?? null;
+  return {
+    source: source && source.toLowerCase() !== "no active dataset observation was found." ? source : null,
+    period: period && period.toLowerCase() !== "unspecified" ? period : null,
+  };
+}
+
 function MetricIcon({ kind }: { kind: "temperature" | "humidity" | "rainfall" }) {
   const paths = {
     temperature: (
@@ -110,18 +124,18 @@ function MetricCard({
   kind: "temperature" | "humidity" | "rainfall";
 }) {
   return (
-    <Card className="h-full p-4 sm:p-5">
+    <Card className="h-full min-w-0 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-cyan-200/10 bg-cyan-300/[0.07] text-cyan-200">
           <MetricIcon kind={kind} />
         </div>
       </div>
-      <p className="mt-5 text-sm text-slate-400">{label}</p>
-      <p className="hs-display mt-1 flex min-h-10 items-baseline gap-1.5 text-2xl font-bold text-white sm:text-3xl">
+      <p className="mt-5 min-w-0 break-words text-sm text-slate-400 [overflow-wrap:anywhere]">{label}</p>
+      <p className="hs-display mt-1 flex min-h-10 min-w-0 flex-wrap items-baseline gap-1.5 break-words text-2xl font-bold text-white [overflow-wrap:anywhere] sm:text-3xl">
         {value}
-        {value !== "Unavailable" && unit && <span className="text-sm font-medium text-slate-400">{unit}</span>}
+        {value !== "Unavailable" && unit && <span className="shrink-0 text-sm font-medium text-slate-400">{unit}</span>}
       </p>
-      <p className="mt-3 truncate text-xs text-slate-500" title={source}>{source}</p>
+      <p className="mt-3 min-w-0 break-words text-xs text-slate-500 [overflow-wrap:anywhere]" title={source}>{source}</p>
     </Card>
   );
 }
@@ -189,7 +203,7 @@ function EnvironmentalIndicatorChart({
     (indicator) => indicator.normalized_value !== null,
   );
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="min-w-0 p-5 sm:p-6">
       <div>
         <h3 className="font-semibold text-white">Environmental indicator comparison</h3>
         <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -204,10 +218,10 @@ function EnvironmentalIndicatorChart({
             const value = Number(indicator.normalized_value);
             const width = Number.isFinite(value) ? Math.min(100, Math.max(0, value * 100)) : 0;
             return (
-              <div key={indicator.indicator_code}>
+              <div key={indicator.indicator_code} className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="text-slate-200">{indicatorLabel(indicator.indicator_code, configuration)}</span>
-                  <span className="font-mono text-cyan-100">{formatNumber(indicator.normalized_value)}</span>
+                  <span className="min-w-0 break-words text-slate-200 [overflow-wrap:anywhere]">{indicatorLabel(indicator.indicator_code, configuration)}</span>
+                  <span className="min-w-0 break-words font-mono text-cyan-100 [overflow-wrap:anywhere]">{formatNumber(indicator.normalized_value)}</span>
                 </div>
                 <div
                   className="h-2.5 overflow-hidden rounded-full bg-white/[0.07]"
@@ -242,7 +256,7 @@ function IndicatorContributionChart({
   });
   const maximum = Math.max(0, ...contributions.map(({ value }) => Math.abs(value)));
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="min-w-0 p-5 sm:p-6">
       <div>
         <h3 className="font-semibold text-white">Indicator contributions</h3>
         <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -256,10 +270,10 @@ function IndicatorContributionChart({
           {contributions.map(({ indicator, value }) => {
             const width = maximum === 0 ? 0 : (Math.abs(value) / maximum) * 100;
             return (
-              <div key={indicator.indicator_code}>
+              <div key={indicator.indicator_code} className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm text-slate-200">{indicatorLabel(indicator.indicator_code, configuration)}</span>
-                  <span className="font-mono text-sm text-cyan-100" title={`Backend contribution: ${indicator.contribution}`}>
+                  <span className="min-w-0 break-words text-sm text-slate-200 [overflow-wrap:anywhere]">{indicatorLabel(indicator.indicator_code, configuration)}</span>
+                  <span className="min-w-0 break-words font-mono text-sm text-cyan-100 [overflow-wrap:anywhere]" title={`Backend contribution: ${indicator.contribution}`}>
                     {formatNumber(indicator.contribution)}
                   </span>
                 </div>
@@ -297,7 +311,7 @@ function IndicatorDetails({
       ? provider?.observations.find((item) => item.indicator_code === "RAINFALL_24H")
       : undefined;
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="min-w-0 p-5 sm:p-6">
       <h3 className="font-semibold text-white">Indicator details</h3>
       <p className="mt-1 text-xs leading-5 text-slate-500">Values shown here are returned by the assessment snapshot or, for illustrative rainfall, its configured demo provider.</p>
       {assessment.indicators.length === 0 && !providerRainfall ? (
@@ -308,11 +322,22 @@ function IndicatorDetails({
             const label = indicatorLabel(indicator.indicator_code, configuration);
             const value = indicatorValue(indicator);
             const unit = indicatorUnit(indicator.indicator_code, configuration);
+            const parsedMeta = parseExplanationMetadata(indicator.explanation);
+            const sourceText =
+              source === "demo" && assessment.data_class === "illustrative"
+                ? provider?.source ?? parsedMeta.source ?? "Provider source unavailable"
+                : parsedMeta.source ?? "Stored assessment input";
+            const periodText =
+              source === "demo" && assessment.data_class === "illustrative"
+                ? provider?.observations.find((item) => item.indicator_code === indicator.indicator_code)?.measurement_period ??
+                  parsedMeta.period ??
+                  "Unavailable"
+                : parsedMeta.period ?? "Unavailable";
             return (
               <details key={indicator.indicator_code} className="group rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
-                  <span className="font-medium text-slate-200">{label}</span>
-                  <span className="flex items-center gap-3 text-sm text-slate-300">
+                <summary className="flex min-h-14 min-w-0 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+                  <span className="min-w-0 break-words font-medium text-slate-200 [overflow-wrap:anywhere]">{label}</span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-3 break-words text-sm text-slate-300 [overflow-wrap:anywhere]">
                     <span>{value}{value !== "Unavailable" && unit ? ` ${unit}` : ""}</span>
                     <span aria-hidden="true" className="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
                   </span>
@@ -321,12 +346,9 @@ function IndicatorDetails({
                   <DetailField label="Normalized value" value={indicator.normalized_value === null ? "Unavailable" : formatNumber(indicator.normalized_value)} />
                   <DetailField label="Contribution" value={indicator.contribution === null ? "Unavailable" : formatNumber(indicator.contribution)} />
                   <DetailField label="Quality status" value={readableStatus(indicator.quality_status)} />
-                  <DetailField
-                    label="Data source"
-                    value={source === "demo" && assessment.data_class === "illustrative" ? provider?.source ?? "Provider source unavailable" : "Stored assessment input; source details are not included in this response"}
-                  />
+                  <DetailField label="Data source" value={sourceText} />
                   <DetailField label="Data class" value={assessment.data_class.replaceAll("_", " ")} />
-                  <DetailField label="Observation period" value={source === "demo" && assessment.data_class === "illustrative" ? provider?.observations.find((item) => item.indicator_code === indicator.indicator_code)?.measurement_period ?? "Unavailable" : "Unavailable in assessment response"} />
+                  <DetailField label="Observation period" value={periodText} />
                   {indicator.explanation && <div className="sm:col-span-2"><DetailField label="Explanation" value={indicator.explanation} /></div>}
                 </div>
               </details>
@@ -334,9 +356,9 @@ function IndicatorDetails({
           })}
           {providerRainfall && (
             <details className="group rounded-xl border border-white/[0.08] bg-white/[0.02]">
-              <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+              <summary className="flex min-h-14 min-w-0 cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
                 <span className="font-medium text-slate-200">24-hour rainfall <span className="ml-2 text-xs text-slate-500">provider-only · not scored</span></span>
-                <span className="text-sm text-slate-300">{providerRainfall.value ?? "Unavailable"}{providerRainfall.value !== null && providerRainfall.unit ? ` ${providerRainfall.unit}` : ""}</span>
+                <span className="min-w-0 break-words text-sm text-slate-300 [overflow-wrap:anywhere]">{providerRainfall.value ?? "Unavailable"}{providerRainfall.value !== null && providerRainfall.unit ? ` ${providerRainfall.unit}` : ""}</span>
               </summary>
               <div className="grid gap-3 border-t border-white/[0.06] px-4 py-4 text-sm sm:grid-cols-2">
                 <DetailField label="Data source" value={provider?.source ?? "Unavailable"} />
@@ -447,13 +469,17 @@ export function AssessmentAnalytics({
   const scoreAvailable = assessment.status === "SCORED" && assessment.score !== null;
 
   return (
-    <div className="space-y-5">
-      <Card className="overflow-hidden p-5 sm:p-6">
+    <div className="min-w-0 space-y-5">
+      <Card className="min-w-0 overflow-hidden p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-200/70">Saved assessment · #{assessment.id}</p>
-            <h2 className="hs-display mt-2 text-2xl font-bold text-white sm:text-3xl">{assessment.area.area_name}</h2>
-            <p className="mt-1 text-sm text-slate-400">{assessment.area.city_name} · {formatDate(assessment.run_at)}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Saved assessment · #{assessment.id}</p>
+            <h2 className="hs-display mt-3 break-words text-2xl font-bold leading-tight text-primary-text sm:text-3xl">
+              {assessment.area.area_name}
+            </h2>
+            <p className="mt-2 break-words text-sm text-secondary-text">
+              {assessment.area.city_name} · {formatDate(assessment.run_at)}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <AssessmentStatusBadge value={assessment.status} />
@@ -510,7 +536,7 @@ export function AssessmentAnalytics({
         </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-2" aria-label="Indicator charts">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" aria-label="Indicator charts">
         <EnvironmentalIndicatorChart assessment={assessment} configuration={configuration} />
         <IndicatorContributionChart assessment={assessment} configuration={configuration} />
       </section>

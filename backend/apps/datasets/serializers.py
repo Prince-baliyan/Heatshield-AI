@@ -106,6 +106,7 @@ class DatasetListSerializer(serializers.ModelSerializer):
             "coverage_end",
             "retrieved_at",
             "is_active",
+            "assessment_eligible",
         )
         read_only_fields = fields
 
@@ -134,6 +135,7 @@ class DatasetAdminSerializer(ValidatedModelSerializer):
             "file_hash",
             "transformation_notes",
             "is_active",
+            "assessment_eligible",
         )
         read_only_fields = ("id", "source_name", "source_approval_status")
 
@@ -172,6 +174,8 @@ class IndicatorObservationListSerializer(serializers.ModelSerializer):
             "indicator_code",
             "period_start",
             "period_end",
+            "source_record_id",
+            "retrieved_at",
             "raw_value_numeric",
             "raw_value_text",
             "raw_unit",
@@ -199,6 +203,8 @@ class IndicatorObservationAdminSerializer(ValidatedModelSerializer):
             "indicator_code",
             "period_start",
             "period_end",
+            "source_record_id",
+            "retrieved_at",
             "raw_value_numeric",
             "raw_value_text",
             "raw_unit",

@@ -13,6 +13,7 @@ Edit `.env`, then:
 ```bash
 python manage.py check
 python manage.py migrate
+python manage.py test -v 2
 python manage.py runserver 127.0.0.1:8000
 ```
 

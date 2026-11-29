@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { Badge, Button, Card } from "../components/ui";
 import {
@@ -26,10 +26,102 @@ import {
   DataClassBadge,
   EmptyState,
   ErrorPanel,
+  formatAreaType,
   formatDate,
   LoadingPanel,
   PageHeading,
 } from "./AppUI";
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export function toDateTimeLocalValue(
+  isoValue: string | null | undefined,
+  offsetMinutes?: number,
+): string {
+  if (!isoValue || !isoValue.trim()) return "";
+  const parsed = new Date(isoValue);
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  if (typeof offsetMinutes === "number" && Number.isFinite(offsetMinutes)) {
+    const shifted = new Date(parsed.getTime() + offsetMinutes * 60_000);
+    return (
+      `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}` +
+      `T${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}`
+    );
+  }
+
+  return (
+    `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}` +
+    `T${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`
+  );
+}
+
+const DATETIME_LOCAL_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+export function fromDateTimeLocalValue(
+  localValue: string | null | undefined,
+  offsetMinutes?: number,
+): string | null {
+  if (!localValue || !localValue.trim()) return null;
+  const match = localValue.trim().match(DATETIME_LOCAL_PATTERN);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hours = Number(match[4]);
+  const minutes = Number(match[5]);
+  const seconds = match[6] ? Number(match[6]) : 0;
+
+  if (typeof offsetMinutes === "number" && Number.isFinite(offsetMinutes)) {
+    const utcCandidate = new Date(
+      Date.UTC(year, month - 1, day, hours, minutes, seconds, 0),
+    );
+    if (
+      utcCandidate.getUTCFullYear() !== year ||
+      utcCandidate.getUTCMonth() !== month - 1 ||
+      utcCandidate.getUTCDate() !== day ||
+      utcCandidate.getUTCHours() !== hours ||
+      utcCandidate.getUTCMinutes() !== minutes ||
+      utcCandidate.getUTCSeconds() !== seconds
+    ) {
+      return null;
+    }
+    return new Date(utcCandidate.getTime() - offsetMinutes * 60_000).toISOString();
+  }
+
+  const localDate = new Date(year, month - 1, day, hours, minutes, seconds, 0);
+  if (
+    Number.isNaN(localDate.getTime()) ||
+    localDate.getFullYear() !== year ||
+    localDate.getMonth() !== month - 1 ||
+    localDate.getDate() !== day ||
+    localDate.getHours() !== hours ||
+    localDate.getMinutes() !== minutes ||
+    localDate.getSeconds() !== seconds
+  ) {
+    return null;
+  }
+  return localDate.toISOString();
+}
+
+export function resolveSubmittedRetrievedAt(
+  draftValue: string,
+  originalIso: string | null,
+  originalLocalInput: string,
+  offsetMinutes?: number,
+): string | null {
+  if (originalIso && originalLocalInput && draftValue === originalLocalInput) {
+    const originalParsed = new Date(originalIso);
+    if (!Number.isNaN(originalParsed.getTime())) {
+      return originalIso;
+    }
+  }
+  return fromDateTimeLocalValue(draftValue, offsetMinutes);
+}
 
 type AdminUserState = ReturnType<typeof useAuth>["state"];
 type Loader<T> = (page: number, filters: InventoryFilters) => Promise<PaginatedResponse<T>>;
@@ -178,7 +270,7 @@ function InventoryCards<T>({
   );
 }
 
-function EditorModal({
+export function EditorModal({
   title,
   saving,
   error,
@@ -193,11 +285,61 @@ function EditorModal({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  const savingRef = useRef(saving);
+  onCloseRef.current = onClose;
+  savingRef.current = saving;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusableElements = () =>
+      Array.from(
+        dialog?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+    getFocusableElements()[0]?.focus();
+
+    function handleDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !savingRef.current) {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = getFocusableElements();
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+      } else if (!dialog?.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleDialogKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleDialogKeyDown);
+      previousFocus?.focus();
+    };
+  }, []);
+
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 sm:p-6" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !saving) onClose();
     }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="admin-editor-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#080d1c] p-5 shadow-2xl sm:p-7">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-editor-title" tabIndex={-1} className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#080d1c] p-5 shadow-2xl sm:p-7">
         <div className="mb-5 flex items-center justify-between gap-4">
           <h2 id="admin-editor-title" className="text-xl font-semibold text-white">{title}</h2>
           <button type="button" onClick={onClose} disabled={saving} className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-slate-300 hover:bg-white/5" aria-label="Close form">×</button>
@@ -396,6 +538,10 @@ export function AdminDatasetsPage() {
   const [counts, setCounts] = useState<number[] | null>(null);
   const [summaryError, setSummaryError] = useState<unknown>(null);
   const [editing, setEditing] = useState<AdminDataset | null | undefined>(undefined);
+  const [originalRetrievedAt, setOriginalRetrievedAt] = useState<{
+    iso: string | null;
+    input: string;
+  }>({ iso: null, input: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState("");
@@ -403,6 +549,7 @@ export function AdminDatasetsPage() {
     source: 0, dataset_name: "", data_class: "observed", spatial_resolution: "",
     published_at: null, coverage_start: null, coverage_end: null, retrieved_at: "",
     file_hash: null, transformation_notes: null, is_active: false,
+    assessment_eligible: false,
   });
   useEffect(() => {
     let active = true;
@@ -447,17 +594,40 @@ export function AdminDatasetsPage() {
   function openEditor(item?: AdminDataset) {
     setEditing(item ?? null);
     setError(null);
-    setDraft(item ? {
-      source: item.source, dataset_name: item.dataset_name, data_class: item.data_class as DatasetWrite["data_class"],
-      spatial_resolution: item.spatial_resolution, published_at: item.published_at,
-      coverage_start: item.coverage_start, coverage_end: item.coverage_end,
-      retrieved_at: item.retrieved_at.slice(0, 16), file_hash: item.file_hash,
-      transformation_notes: item.transformation_notes, is_active: item.is_active,
-    } : {
-      source: 0, dataset_name: "", data_class: "observed", spatial_resolution: "",
-      published_at: null, coverage_start: null, coverage_end: null, retrieved_at: "",
-      file_hash: null, transformation_notes: null, is_active: false,
-    });
+    if (item) {
+      const retrievedAtInput = toDateTimeLocalValue(item.retrieved_at);
+      setOriginalRetrievedAt({ iso: item.retrieved_at, input: retrievedAtInput });
+      setDraft({
+        source: item.source,
+        dataset_name: item.dataset_name,
+        data_class: item.data_class as DatasetWrite["data_class"],
+        spatial_resolution: item.spatial_resolution,
+        published_at: item.published_at,
+        coverage_start: item.coverage_start,
+        coverage_end: item.coverage_end,
+        retrieved_at: retrievedAtInput,
+        file_hash: item.file_hash,
+        transformation_notes: item.transformation_notes,
+        is_active: item.is_active,
+        assessment_eligible: item.assessment_eligible,
+      });
+    } else {
+      setOriginalRetrievedAt({ iso: null, input: "" });
+      setDraft({
+        source: 0,
+        dataset_name: "",
+        data_class: "observed",
+        spatial_resolution: "",
+        published_at: null,
+        coverage_start: null,
+        coverage_end: null,
+        retrieved_at: "",
+        file_hash: null,
+        transformation_notes: null,
+        is_active: false,
+        assessment_eligible: false,
+      });
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -467,6 +637,15 @@ export function AdminDatasetsPage() {
       setError("Coverage end cannot precede coverage start.");
       return;
     }
+    const resolvedRetrievedAt = resolveSubmittedRetrievedAt(
+      draft.retrieved_at,
+      originalRetrievedAt.iso,
+      originalRetrievedAt.input,
+    );
+    if (!resolvedRetrievedAt) {
+      setError("Enter a valid retrieval date and time.");
+      return;
+    }
     setSaving(true); setError(null);
     try {
       await saveAdminDataset({
@@ -474,7 +653,7 @@ export function AdminDatasetsPage() {
         published_at: draft.published_at || null,
         coverage_start: draft.coverage_start || null,
         coverage_end: draft.coverage_end || null,
-        retrieved_at: new Date(draft.retrieved_at).toISOString(),
+        retrieved_at: resolvedRetrievedAt,
         file_hash: draft.file_hash || null,
         transformation_notes: draft.transformation_notes || null,
       }, editing?.id);
@@ -507,7 +686,7 @@ export function AdminDatasetsPage() {
       {sourcesLoaded && !sourceError && !eligibleSources.length && <Card className="mb-4 p-4 text-sm text-slate-300">No approved data source is available. Create or approve a data source before adding a dataset. <a className="text-cyan-200 underline" href="/app/data-sources">Go to Data Sources</a>.</Card>}
       <InventoryCards state={resource.state} emptyTitle="No datasets found" emptyDetail="Create a dataset from an approved source. Datasets do not create observations automatically." page={resource.page} setPage={resource.setPage} renderRecord={(item) => (
         <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
-          <div className="min-w-0"><h3 className="font-semibold text-white">{item.dataset_name}</h3><p className="mt-1 text-sm text-slate-400">{item.source_name} · {item.spatial_resolution}</p><p className="mt-1 text-xs text-slate-500">Coverage {item.coverage_start ?? "unspecified"} – {item.coverage_end ?? "unspecified"} · Published {item.published_at ?? "unspecified"} · Retrieved {formatDate(item.retrieved_at)}</p><div className="mt-2 flex flex-wrap gap-2"><DataClassBadge value={item.data_class} /><Badge variant={item.is_active ? "green" : "neutral"}>{item.is_active ? "Active" : "Inactive"}</Badge></div></div>
+          <div className="min-w-0"><h3 className="font-semibold text-white">{item.dataset_name}</h3><p className="mt-1 text-sm text-slate-400">{item.source_name} · {item.spatial_resolution}</p><p className="mt-1 text-xs text-slate-500">Coverage {item.coverage_start ?? "unspecified"} – {item.coverage_end ?? "unspecified"} · Published {item.published_at ?? "unspecified"} · Retrieved {formatDate(item.retrieved_at)}</p><div className="mt-2 flex flex-wrap gap-2"><DataClassBadge value={item.data_class} /><Badge variant={item.is_active ? "green" : "neutral"}>{item.is_active ? "Active" : "Inactive"}</Badge><Badge variant={item.assessment_eligible ? "green" : "orange"}>{item.assessment_eligible ? "Assessment eligible" : "Not assessment eligible"}</Badge></div></div>
           <RecordActions onEdit={() => openEditor(item)} />
         </Card>
       )} />
@@ -526,7 +705,20 @@ export function AdminDatasetsPage() {
         </div>
         <FormField label="File hash (if applicable)" value={draft.file_hash ?? ""} onChange={(value) => setDraft({ ...draft, file_hash: value || null })} />
         <TextAreaField label="Transformation notes (administrative)" value={draft.transformation_notes ?? ""} onChange={(value) => setDraft({ ...draft, transformation_notes: value || null })} />
-        <label className="flex items-center gap-3 text-sm text-slate-300"><input type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} /> Active for observation ingestion and assessment use</label>
+        <label className="flex items-center gap-3 text-sm text-slate-300"><input type="checkbox" checked={draft.is_active} onChange={(event) => setDraft({ ...draft, is_active: event.target.checked })} /> Active for observation inventory and readiness checks</label>
+        <div>
+          <label className="flex items-center gap-3 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              checked={draft.assessment_eligible}
+              onChange={(event) => setDraft({ ...draft, assessment_eligible: event.target.checked })}
+            />
+            Eligible for assessment scoring
+          </label>
+          <p className="ml-6 mt-1 text-xs leading-5 text-slate-500">
+            Enable only after confirming the dataset’s measurement period and semantics match the active assessment method. Open-Meteo daily means are imported disabled pending that review.
+          </p>
+        </div>
       </EditorModal>}
     </AdminPageGuard>
   );
@@ -683,7 +875,7 @@ export function AdminObservationsPage() {
       )} />
       {editing !== undefined && <EditorModal title={editing ? "View / edit observation" : "Add observation"} saving={saving} error={error} onClose={() => setEditing(undefined)} onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Area" required><select required value={draft.area || ""} onChange={(event) => setDraft({ ...draft, area: Number(event.target.value) })} className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-slate-100"><option value="">Select area</option>{areas.map((area) => <option key={area.id} value={area.id}>{area.city.name} — {area.area_name} ({area.area_type})</option>)}</select></FormField>
+          <FormField label="Area" required><select required value={draft.area || ""} onChange={(event) => setDraft({ ...draft, area: Number(event.target.value) })} className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-slate-100"><option value="">Select area</option>{areas.map((area) => <option key={area.id} value={area.id}>{area.city.name} — {area.area_name} ({formatAreaType(area.area_type)})</option>)}</select></FormField>
           <FormField label="Dataset" required><select required value={draft.dataset || ""} onChange={(event) => setDraft({ ...draft, dataset: Number(event.target.value) })} className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-slate-100"><option value="">Select active approved dataset</option>{eligibleDatasets.map((item) => <option key={item.id} value={item.id}>{item.dataset_name} — {item.source_name}</option>)}</select></FormField>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

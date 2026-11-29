@@ -16,6 +16,11 @@ DEMO_SCENARIOS = {
         "temperature": 42.0,
         "humidity": 25.0,
         "rainfall": 0.0,
+        "scoring_eligibility": "out_of_bounds_insufficient_data",
+        "scoring_note": (
+            "Synthetic humidity (25.0%) is below the provisional [30, 90]% "
+            "normalization bound; demonstrates safe INSUFFICIENT_DATA rejection."
+        ),
     },
     "hot_humid": {
         "name": "Hot and humid",
@@ -66,6 +71,8 @@ class DemoWeatherProvider(WeatherDataProvider):
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
             "scenario_id": selected_scenario,
             "scenario_name": scenario["name"],
+            "scoring_eligibility": scenario.get("scoring_eligibility", "eligible"),
+            "scoring_note": scenario.get("scoring_note"),
             "observations": [
                 {
                     "indicator_code": "AIR_TEMPERATURE",

@@ -1,6 +1,27 @@
 from django.contrib import admin
 
-from .models import DataSource, Dataset
+from .models import DataIngestionRun, DataSource, Dataset
+
+
+@admin.register(DataIngestionRun)
+class DataIngestionRunAdmin(admin.ModelAdmin):
+    list_display = (
+        "source",
+        "area",
+        "operation",
+        "status",
+        "started_at",
+        "completed_at",
+        "records_created",
+    )
+    list_filter = ("operation", "status", "source")
+    search_fields = ("area__area_name", "source__source_name", "error_code")
+    readonly_fields = tuple(
+        field.name for field in DataIngestionRun._meta.fields
+    )
+    list_select_related = ("source", "area", "dataset")
+    ordering = ("-started_at",)
+    list_per_page = 50
 
 
 @admin.register(DataSource)

@@ -76,33 +76,52 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+def _parse_non_negative_int_env(name: str, default: str) -> int:
+    raw_value = os.getenv(name, default)
+    try:
+        parsed = int(raw_value)
+    except ValueError as error:
+        raise ImproperlyConfigured(
+            f"{name} must be a non-negative integer."
+        ) from error
+    if parsed < 0:
+        raise ImproperlyConfigured(f"{name} must be zero or greater.")
+    return parsed
+
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = os.getenv("TIME_ZONE", "Asia/Kolkata")
-try:
-    MAX_OBSERVATION_AGE_DAYS = int(os.getenv("MAX_OBSERVATION_AGE_DAYS", "7"))
-except ValueError as error:
-    raise ImproperlyConfigured(
-        "MAX_OBSERVATION_AGE_DAYS must be a non-negative integer."
-    ) from error
-if MAX_OBSERVATION_AGE_DAYS < 0:
-    raise ImproperlyConfigured("MAX_OBSERVATION_AGE_DAYS must be zero or greater.")
-HISTORICAL_OBSERVATION_MAX_AGE_DAYS = int(
-    os.getenv("HISTORICAL_OBSERVATION_MAX_AGE_DAYS", "365")
+MAX_OBSERVATION_AGE_DAYS = _parse_non_negative_int_env(
+    "MAX_OBSERVATION_AGE_DAYS",
+    "7",
 )
-if HISTORICAL_OBSERVATION_MAX_AGE_DAYS < 0:
-    raise ImproperlyConfigured(
-        "HISTORICAL_OBSERVATION_MAX_AGE_DAYS must be zero or greater."
-    )
-USE_I18N = True
-USE_TZ = True
-STATIC_URL = "static/"
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-SECURE_SSL_REDIRECT = os.getenv("DJANGO_SECURE_SSL_REDIRECT", "False").lower() in {
+HISTORICAL_OBSERVATION_MAX_AGE_DAYS = _parse_non_negative_int_env(
+    "HISTORICAL_OBSERVATION_MAX_AGE_DAYS",
+    "365",
+)
+DEMO_MODE_ENABLED = os.getenv("DEMO_MODE_ENABLED", "False").lower() in {
     "1",
     "true",
     "yes",
 }
+DATA_REFRESH_MINUTES = _parse_non_negative_int_env(
+    "DATA_REFRESH_MINUTES",
+    "60",
+)
+HEATSHIELD_ENVIRONMENT = os.getenv(
+    "HEATSHIELD_ENVIRONMENT",
+    "development",
+).strip().lower()
+if HEATSHIELD_ENVIRONMENT not in {"development", "test", "staging", "production"}:
+    raise ImproperlyConfigured(
+        "HEATSHIELD_ENVIRONMENT must be development, test, staging, or production."
+    )
+USE_I18N = True
+USE_TZ = True
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
 SECURE_COOKIE_DEFAULT = "False" if DEBUG else "True"
 SECURE_SSL_REDIRECT = os.getenv("DJANGO_SECURE_SSL_REDIRECT", "False").lower() in {
     "1",
@@ -127,7 +146,10 @@ CSRF_COOKIE_SECURE = os.getenv(
 }
 SESSION_COOKIE_SAMESITE = os.getenv("DJANGO_SESSION_COOKIE_SAMESITE", "Lax")
 CSRF_COOKIE_SAMESITE = os.getenv("DJANGO_CSRF_COOKIE_SAMESITE", "Lax")
-SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0"))
+SECURE_HSTS_SECONDS = _parse_non_negative_int_env(
+    "DJANGO_SECURE_HSTS_SECONDS",
+    "0",
+)
 
 CORS_ALLOWED_ORIGINS = [
     origin.strip()

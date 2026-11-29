@@ -1,4 +1,3 @@
-export { AssessmentWorkspace } from "./AssessmentWorkspace";
 export { AboutSection } from "./AboutSection";
 export { CapabilitiesSection } from "./CapabilitiesSection";
 export { HeroSection } from "./HeroSection";

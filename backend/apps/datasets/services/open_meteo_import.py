@@ -1,50 +1,44 @@
-from decimal import Decimal, InvalidOperation
-from urllib.parse import urlencode
-from urllib.request import urlopen
 import hashlib
 import json
-
-from django.db import transaction
+import logging
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 
 from apps.cities.models import Area
+from apps.datasets.models import DataIngestionRun, DataSource, Dataset
+from apps.datasets.providers.open_meteo import OpenMeteoError, OpenMeteoProvider
 from apps.indicators.models import IndicatorObservation
-from apps.datasets.models import DataSource, Dataset
+from urllib.request import urlopen
 
 
-VARIABLE_MAP = {
-    "temperature_2m_mean": ("AIR_TEMPERATURE", "degree_celsius"),
-    "relative_humidity_2m_mean": ("RELATIVE_HUMIDITY", "percent"),
+LOGGER = logging.getLogger(__name__)
+
+VARIABLE_UNITS = {
+    "AIR_TEMPERATURE": "degree_celsius",
+    "RELATIVE_HUMIDITY": "percent",
+    "WIND_SPEED": "kilometer_per_hour",
 }
-ARCHIVE_ENDPOINT = "https://archive-api.open-meteo.com/v1/archive"
+REQUIRED_HISTORICAL_INDICATORS = ("AIR_TEMPERATURE", "RELATIVE_HUMIDITY")
 
 
 class OpenMeteoImportError(ValueError):
-    pass
+    def __init__(self, message, *, code="OPEN_METEO_IMPORT_ERROR"):
+        super().__init__(message)
+        self.code = code
 
 
 def fetch_open_meteo_daily(latitude, longitude, period_start, period_end):
-    params = {
-        "latitude": str(latitude),
-        "longitude": str(longitude),
-        "start_date": period_start.isoformat(),
-        "end_date": period_end.isoformat(),
-        "daily": "temperature_2m_mean,relative_humidity_2m_mean",
-        "timezone": "Asia/Kolkata",
-    }
-    url = ARCHIVE_ENDPOINT + "?" + urlencode(params)
     try:
-        with urlopen(url, timeout=30) as response:
-            body = response.read()
-    except Exception as error:
-        raise OpenMeteoImportError(
-            f"Open-Meteo request failed: {error}"
-        ) from error
-    try:
-        payload = json.loads(body)
-    except json.JSONDecodeError as error:
-        raise OpenMeteoImportError("Open-Meteo returned invalid JSON.") from error
-    return payload, body, url
+        return OpenMeteoProvider(opener=urlopen).fetch_historical_daily(
+            latitude,
+            longitude,
+            period_start,
+            period_end,
+            timezone="Asia/Kolkata",
+        )
+    except OpenMeteoError as error:
+        raise OpenMeteoImportError(str(error), code=error.code) from error
 
 
 def import_open_meteo_period(
@@ -87,126 +81,228 @@ def import_open_meteo_period(
     if source is None:
         raise OpenMeteoImportError("Approved Open-Meteo source was not found.")
 
-    payload, body, url = fetch_open_meteo_daily(
-        latitude,
-        longitude,
-        period_start,
-        period_end,
-    )
-    daily = payload.get("daily")
-    units = payload.get("daily_units")
-    if not isinstance(daily, dict) or not isinstance(units, dict):
-        raise OpenMeteoImportError("Open-Meteo response is missing daily values.")
-    dates = daily.get("time")
-    if not isinstance(dates, list):
-        raise OpenMeteoImportError("Open-Meteo response is missing dates.")
-    if units.get("temperature_2m_mean") != "°C":
-        raise OpenMeteoImportError("Unexpected temperature unit.")
-    if units.get("relative_humidity_2m_mean") != "%":
-        raise OpenMeteoImportError("Unexpected relative humidity unit.")
+    if source.approval_status.strip().upper() != "APPROVED":
+        raise OpenMeteoImportError(
+            "Open-Meteo source is not approved for ingestion.",
+            code="OPEN_METEO_SOURCE_NOT_APPROVED",
+        )
 
-    imported = 0
-    skipped_existing = 0
-    skipped_missing = 0
+    run = None
+    if not dry_run:
+        run = DataIngestionRun.objects.create(
+            source=source,
+            area=area,
+            operation="historical",
+        )
+    try:
+        provider_result = fetch_open_meteo_daily(
+            latitude,
+            longitude,
+            period_start,
+            period_end,
+        )
+    except OpenMeteoImportError as error:
+        if run is not None:
+            run.status = "FAILED"
+            run.completed_at = timezone.now()
+            run.error_code = error.code
+            run.message = str(error)
+            run.diagnostics = {"provider_error": str(error)}
+            run.records_invalid = 1
+            run.save()
+        LOGGER.error(
+            "Open-Meteo historical import failed for area %s: %s",
+            area.pk,
+            error,
+        )
+        raise
+
+    body = provider_result["response_body"]
+    url = provider_result["request_url"]
+    response_hash = hashlib.sha256(body).hexdigest()
+    records = provider_result["records"]
+    missing_dates = provider_result["missing_dates"]
+    if not records:
+        error = OpenMeteoImportError(
+            "Open-Meteo returned no daily records.",
+            code="OPEN_METEO_EMPTY_RESPONSE",
+        )
+        if run is not None:
+            run.status = "FAILED"
+            run.completed_at = timezone.now()
+            run.error_code = error.code
+            run.message = str(error)
+            run.diagnostics = {"provider_error": str(error)}
+            run.save()
+        raise error
+
+    retrieved_at = timezone.now()
+    measurement_fingerprint = hashlib.sha256(
+        json.dumps(
+            [
+                {
+                    "date": record["date"].isoformat(),
+                    "source_record_id": record["source_record_id"],
+                    "values": {
+                        indicator_code: (
+                            str(value) if value is not None else None
+                        )
+                        for indicator_code, value in sorted(
+                            record["values"].items()
+                        )
+                    },
+                }
+                for record in records
+            ],
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
     dataset_name = (
-        f"Open-Meteo Daily Archive - {area.area_name} - "
-        f"{period_start.isoformat()} to {period_end.isoformat()}"
+        f"Open-Meteo Daily Archive - Area {area.pk} - "
+        f"{period_start.isoformat()} to {period_end.isoformat()} - "
+        f"{measurement_fingerprint[:16]}"
     )
     notes = (
-        "Open-Meteo historical archive API (https://open-meteo.com/en/docs/"
-        "historical-weather-api); daily mean 2 m temperature and 2 m relative "
-        "humidity; Asia/Kolkata; ERA5/model reanalysis-derived data, not a "
-        f"direct ground-station measurement; requested {latitude},{longitude}; "
-        f"API-resolved {payload.get('latitude')},{payload.get('longitude')}; "
-        f"retrieval source {url}"
+        "Open-Meteo historical archive API; provider-computed daily means for "
+        "2 m temperature and relative humidity; model/reanalysis-derived "
+        "(the response does not identify a fixed model or version), "
+        "not direct station measurements. No additional temporal aggregation "
+        "was applied. Assessment eligibility remains disabled pending review "
+        "of daily-mean compatibility with the assessment method. "
+        "The API provides no native record ID; the ISO date is used as the "
+        "stable source/time key. "
+        f"Requested coordinates "
+        f"{provider_result['requested_coordinates']['latitude']},"
+        f"{provider_result['requested_coordinates']['longitude']}; API-resolved "
+        f"coordinates {provider_result['resolved_coordinates']['latitude']},"
+        f"{provider_result['resolved_coordinates']['longitude']}; timezone "
+        f"{provider_result['timezone']}; endpoint {provider_result['endpoint']}."
     )
-    with transaction.atomic():
-        dataset, created = Dataset.objects.get_or_create(
-            source=source,
-            dataset_name=dataset_name,
-            defaults={
-                "data_class": "derived",
-                "spatial_resolution": "city-level model grid point",
-                "published_at": period_end,
-                "coverage_start": period_start,
-                "coverage_end": period_end,
-                "retrieved_at": timezone.now(),
-                "file_hash": hashlib.sha256(body).hexdigest(),
-                "transformation_notes": notes,
-                "is_active": True,
-            },
-        )
-        if not created and not dry_run:
-            dataset.retrieved_at = timezone.now()
-            dataset.file_hash = hashlib.sha256(body).hexdigest()
-            dataset.transformation_notes = notes
-            dataset.coverage_start = period_start
-            dataset.coverage_end = period_end
-            dataset.save()
-        if not dry_run:
+    imported = 0
+    stored = 0
+    skipped_existing = 0
+    skipped_missing = 0
+    records_received = sum(len(record["values"]) for record in records)
+
+    try:
+        with transaction.atomic():
+            dataset, created = Dataset.objects.get_or_create(
+                source=source,
+                dataset_name=dataset_name,
+                defaults={
+                    "data_class": "derived",
+                    "spatial_resolution": "city-level model grid point",
+                    "published_at": period_end,
+                    "coverage_start": period_start,
+                    "coverage_end": period_end,
+                    "retrieved_at": retrieved_at,
+                    "file_hash": response_hash,
+                    "transformation_notes": notes,
+                    "is_active": True,
+                    "assessment_eligible": False,
+                },
+            )
             dataset.full_clean()
-
-        for offset, date_text in enumerate(dates):
-            try:
-                date = timezone.datetime.fromisoformat(date_text).date()
-            except (TypeError, ValueError) as error:
-                raise OpenMeteoImportError(
-                    f"Invalid date returned by Open-Meteo: {date_text}"
-                ) from error
-            if date < period_start or date > period_end:
-                raise OpenMeteoImportError(
-                    f"Open-Meteo returned an out-of-range date: {date_text}"
+            for record in records:
+                observation_date = record["date"]
+                for indicator_code, raw_value in record["values"].items():
+                    unit = VARIABLE_UNITS.get(indicator_code)
+                    if unit is None:
+                        raise OpenMeteoImportError(
+                            f"Unsupported Open-Meteo indicator {indicator_code}.",
+                            code="OPEN_METEO_UNSUPPORTED_INDICATOR",
+                        )
+                    if raw_value is None:
+                        skipped_missing += 1
+                        continue
+                    _observation, created_observation = (
+                        IndicatorObservation.objects.get_or_create(
+                            area=area,
+                            dataset=dataset,
+                            indicator_code=indicator_code,
+                            period_start=observation_date,
+                            period_end=observation_date,
+                            defaults={
+                                "source_record_id": record["source_record_id"],
+                                "retrieved_at": retrieved_at,
+                                "raw_value_numeric": raw_value,
+                                "raw_unit": unit,
+                                "quality_status": "VALID",
+                                "notes": notes,
+                            },
+                        )
+                    )
+                    if created_observation:
+                        imported += 1
+                        stored += 1
+                    else:
+                        skipped_existing += 1
+            skipped_missing += (
+                len(missing_dates) * len(REQUIRED_HISTORICAL_INDICATORS)
+            )
+            if run is not None:
+                run.dataset = dataset
+                run.request_url = url
+                run.response_hash = response_hash
+                run.records_received = records_received
+                run.records_created = stored
+                run.records_skipped = skipped_existing + skipped_missing
+                run.status = "PARTIAL" if skipped_missing else "SUCCEEDED"
+                run.completed_at = timezone.now()
+                run.message = (
+                    "Import completed with missing provider values."
+                    if skipped_missing
+                    else "Import completed."
                 )
-            for variable, (indicator_code, raw_unit) in VARIABLE_MAP.items():
-                values = daily.get(variable)
-                if not isinstance(values, list) or offset >= len(values):
-                    raise OpenMeteoImportError(
-                        f"Missing {variable} value for {date_text}."
-                    )
-                raw_value = values[offset]
-                if raw_value is None or raw_value == -999:
-                    skipped_missing += 1
-                    continue
-                try:
-                    numeric_value = Decimal(str(raw_value))
-                except (InvalidOperation, ValueError) as error:
-                    raise OpenMeteoImportError(
-                        f"Invalid numeric {variable} value: {raw_value}"
-                    ) from error
-                if not numeric_value.is_finite():
-                    raise OpenMeteoImportError(
-                        f"Non-finite {variable} value: {raw_value}"
-                    )
-                if dry_run:
-                    imported += 1
-                    continue
-                _observation, created_obs = IndicatorObservation.objects.get_or_create(
-                    area=area,
-                    dataset=dataset,
-                    indicator_code=indicator_code,
-                    period_start=date,
-                    period_end=date,
-                    defaults={
-                        "raw_value_numeric": numeric_value,
-                        "raw_unit": raw_unit,
-                        "quality_status": "VALID",
-                        "notes": (
-                            f"Open-Meteo archive {variable}; date {date_text}; "
-                            "Asia/Kolkata; model/reanalysis-derived, not a direct "
-                            "station observation; "
-                            f"requested {latitude},{longitude}; "
-                            f"API-resolved {payload.get('latitude')},"
-                            f"{payload.get('longitude')}."
-                        ),
+                run.diagnostics = {
+                    "attempts": provider_result["attempts"],
+                    "missing_values": skipped_missing,
+                    "missing_dates": [
+                        missing_date.isoformat() for missing_date in missing_dates
+                    ],
+                    "requested_coordinates": {
+                        key: str(value)
+                        for key, value in provider_result[
+                            "requested_coordinates"
+                        ].items()
                     },
-                )
-                if created_obs:
-                    imported += 1
-                else:
-                    skipped_existing += 1
-
-        if dry_run:
-            transaction.set_rollback(True)
+                    "resolved_coordinates": {
+                        key: str(value)
+                        for key, value in provider_result[
+                            "resolved_coordinates"
+                        ].items()
+                    },
+                    "timezone": provider_result["timezone"],
+                }
+                run.save()
+            if dry_run:
+                transaction.set_rollback(True)
+    except (
+        DjangoValidationError,
+        DatabaseError,
+        IntegrityError,
+        OpenMeteoImportError,
+    ) as error:
+        if run is not None:
+            run.status = "FAILED"
+            run.completed_at = timezone.now()
+            run.error_code = getattr(
+                error,
+                "code",
+                "OPEN_METEO_PERSISTENCE_ERROR",
+            )
+            run.message = str(error)
+            run.diagnostics = {"persistence_error": str(error)}
+            run.save()
+        LOGGER.exception(
+            "Open-Meteo historical persistence failed for area %s.",
+            area.pk,
+        )
+        raise OpenMeteoImportError(
+            "Validated Open-Meteo data could not be persisted.",
+            code=getattr(error, "code", "OPEN_METEO_PERSISTENCE_ERROR"),
+        ) from error
 
     return {
         "area": area.area_name,
@@ -217,14 +313,20 @@ def import_open_meteo_period(
         "period_end": period_end.isoformat(),
         "latitude": str(latitude),
         "longitude": str(longitude),
-        "api_resolved_latitude": payload.get("latitude"),
-        "api_resolved_longitude": payload.get("longitude"),
+        "api_resolved_latitude": str(
+            provider_result["resolved_coordinates"]["latitude"]
+        ),
+        "api_resolved_longitude": str(
+            provider_result["resolved_coordinates"]["longitude"]
+        ),
         "imported": imported,
+        "stored": stored,
         "skipped_existing": skipped_existing,
         "skipped_missing": skipped_missing,
         "dry_run": dry_run,
         "source": source.source_name,
         "licence": source.licence_terms,
         "request_url": url,
+        "ingestion_run_id": run.pk if run is not None else None,
         "data_class": "derived",
     }

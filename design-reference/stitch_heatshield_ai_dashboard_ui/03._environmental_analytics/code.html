@@ -1,0 +1,374 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Environmental Analytics — HeatShield-AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-blue': '#2998F4',
+        'secondary-blue': '#56B8F5',
+        'light-blue': '#EAF6FF',
+        'cyan-accent': '#65D4EE',
+        'cyan-gradient-end': '#65C8F5',
+        'main-bg': '#F7F9FC',
+        'card-bg': '#FFFFFF',
+        'muted-bg': '#F2F5F9',
+        'border-subtle': '#E8EDF4',
+        'primary-text': '#172033',
+        'secondary-text': '#5A6577',
+        'muted-text': '#7B8495',
+        'success': '#22B573',
+        'success-bg': '#E9F9F1',
+        'success-text': '#127A4B',
+        'warning': '#F4B740',
+        'warning-bg': '#FFF8E6',
+        'warning-text': '#8F5F00',
+        'danger': '#EF5B64',
+        'danger-bg': '#FDECEE',
+        'danger-text': '#B8252F',
+        'primary': '#095FBD',
+        'primary-grad-end': '#1570D1',
+        'on-primary': '#FFFFFF',
+        'surface': '#F7F9FC',
+        'on-surface': '#172033',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#172033',
+        'surface-container': '#F2F5F9',
+        'on-surface-container': '#172033',
+        'outline': '#E8EDF4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'metric': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'metric-xl': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'metric-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-main-bg text-primary-text font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Navigation Shell -->
+  <header class="bg-card-bg border-b border-border-subtle sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+      <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-primary-grad-end flex items-center justify-center text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">thermostat</span>
+        </div>
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-primary-text">HeatShield-AI</span>
+      </a>
+
+      <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Dashboard</span>
+        </a>
+        <a href="../analytics/Analytics.html" aria-current="page" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">monitoring</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Analytics</span>
+        </a>
+        <a href="../locations/Locations.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">map</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Locations</span>
+        </a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">fact_check</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Assessments</span>
+        </a>
+        <a href="../history/History.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">history</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">History</span>
+        </a>
+        <a href="../reports/Reports.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-muted-bg text-primary-text hover:bg-light-blue transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-secondary-text" aria-hidden="true">description</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Reports</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <a href="../settings/Settings.html" aria-label="User profile" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-muted-bg border border-border-subtle hover:bg-light-blue">
+          <span class="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary-grad-end text-on-primary flex items-center justify-center font-label text-label-sm">AK</span>
+          <span class="hidden sm:inline font-label text-label-md text-primary-text">A. Kulkarni</span>
+        </a>
+        <button type="button" onclick="document.getElementById(&#39;mobile-nav&#39;).classList.toggle(&#39;hidden&#39;)" aria-label="Toggle navigation menu" class="lg:hidden w-10 h-10 rounded-full bg-muted-bg border border-border-subtle flex items-center justify-center text-primary-text">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="hidden lg:hidden border-t border-border-subtle bg-card-bg px-4 py-3">
+      <div class="flex flex-col gap-1.5">
+        <a href="../dashboard/Dashboard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Dashboard</a>
+        <a href="../analytics/Analytics.html" aria-current="page" class="px-4 py-2 rounded-full bg-gradient-to-r from-primary to-primary-grad-end text-on-primary font-label text-label-md">Analytics</a>
+        <a href="../locations/Locations.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Locations</a>
+        <a href="../assessment-wizard/AssessmentWizard.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Assessments</a>
+        <a href="../history/History.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">History</a>
+        <a href="../reports/Reports.html" class="px-4 py-2 rounded-full bg-muted-bg text-primary-text font-label text-label-md">Reports</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-gutter-lg">
+
+    <!-- Page Header -->
+    <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
+      <div>
+        <div class="flex items-center gap-2.5 mb-1">
+          <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile lg:text-display-lg text-primary-text">Environmental Analytics</h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-light-blue text-primary font-label text-label-sm">Demo Data</span>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-secondary-text">Readiness coverage, indicator completeness, and deterministic assessment distributions.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <select aria-label="Filter by city" class="rounded-full border border-border-subtle bg-card-bg px-4 py-2.5 font-label text-label-md text-primary-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <option>All 6 Cities</option>
+          <option>Bengaluru</option>
+          <option>Chennai</option>
+          <option>Mumbai</option>
+          <option>Pune</option>
+        </select>
+        <a href="../reports/Reports.html" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-label-lg hover:opacity-95">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+          Export Summary
+        </a>
+      </div>
+    </section>
+
+    <!-- 4 Metric Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+      <article class="rounded-xl p-5 bg-gradient-to-br from-primary to-primary-grad-end text-on-primary shadow-sm">
+        <span class="font-label text-label-md text-on-primary">Total Assessments</span>
+        <p class="font-metric text-metric-xl text-on-primary tabular-nums mt-2">142</p>
+        <p class="font-body text-body-sm text-on-primary mt-1">Deterministic evaluations</p>
+      </article>
+      <article class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm">
+        <span class="font-label text-label-md text-secondary-text">Ready Areas</span>
+        <p class="font-metric text-metric-xl text-primary-text tabular-nums mt-2">36 / 48</p>
+        <p class="font-body text-body-sm text-success-text mt-1">75.0% eligible</p>
+      </article>
+      <article class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm">
+        <span class="font-label text-label-md text-secondary-text">Indicator Coverage</span>
+        <p class="font-metric text-metric-xl text-primary-text tabular-nums mt-2">84.7%</p>
+        <p class="font-body text-body-sm text-secondary-text mt-1">Across 6 required inputs</p>
+      </article>
+      <article class="rounded-xl p-5 bg-card-bg border border-border-subtle shadow-sm">
+        <span class="font-label text-label-md text-secondary-text">Data Quality Summary</span>
+        <p class="font-metric text-metric-xl text-primary-text tabular-nums mt-2">71% Fresh</p>
+        <p class="font-body text-body-sm text-warning-text mt-1">19% stale · 10% missing</p>
+      </article>
+    </section>
+
+    <!-- Row 2: Area Readiness Trend + Indicator Availability -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+      <article class="lg:col-span-7 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <header class="flex items-center justify-between">
+          <div>
+            <h2 class="font-headline text-headline-md text-primary-text">Area Readiness Trend</h2>
+            <p class="font-body text-body-sm text-secondary-text">Count of areas passing all indicator completeness checks</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-light-blue text-primary font-label text-label-sm">Jun – Nov 2026</span>
+        </header>
+        <svg viewBox="0 0 560 210" class="w-full h-52" role="img" aria-label="Area Readiness Trend chart">
+          <defs>
+            <linearGradient id="anaArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2998F4" stop-opacity="0.25"></stop>
+              <stop offset="100%" stop-color="#2998F4" stop-opacity="0.02"></stop>
+            </linearGradient>
+          </defs>
+          <line x1="40" y1="30" x2="540" y2="30" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+          <line x1="40" y1="75" x2="540" y2="75" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+          <line x1="40" y1="120" x2="540" y2="120" stroke="#E8EDF4" stroke-dasharray="4 4"></line>
+          <line x1="40" y1="165" x2="540" y2="165" stroke="#E8EDF4"></line>
+          <text x="30" y="34" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">48</text>
+          <text x="30" y="79" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">36</text>
+          <text x="30" y="124" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">24</text>
+          <text x="30" y="169" text-anchor="end" fill="#7B8495" font-size="11" font-family="Inter">12</text>
+          <path d="M 55 132 C 120 120, 140 105, 150 104 C 200 98, 220 100, 245 92 C 300 76, 320 82, 345 74 C 400 60, 420 62, 445 56 C 490 48, 515 46, 530 44 L 530 165 L 55 165 Z" fill="url(#anaArea)"></path>
+          <path d="M 55 132 C 120 120, 140 105, 150 104 C 200 98, 220 100, 245 92 C 300 76, 320 82, 345 74 C 400 60, 420 62, 445 56 C 490 48, 515 46, 530 44" fill="none" stroke="#2998F4" stroke-width="3" stroke-linecap="round"></path>
+          <text x="55" y="186" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Jun</text>
+          <text x="150" y="186" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Jul</text>
+          <text x="245" y="186" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Aug</text>
+          <text x="345" y="186" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Sep</text>
+          <text x="445" y="186" text-anchor="middle" fill="#7B8495" font-size="11" font-family="Inter">Oct</text>
+          <text x="530" y="186" text-anchor="middle" fill="#172033" font-weight="600" font-size="11" font-family="Inter">Nov</text>
+        </svg>
+      </article>
+
+      <article class="lg:col-span-5 rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <header>
+          <h2 class="font-headline text-headline-md text-primary-text">Indicator Availability</h2>
+          <p class="font-body text-body-sm text-secondary-text">Available vs missing counts by required indicator</p>
+        </header>
+        <div class="flex flex-col gap-3.5 my-auto">
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Land Surface Temp (LST)</span><span class="font-label tabular-nums text-primary-text">45 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-primary-blue" style="width:94%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Relative Humidity</span><span class="font-label tabular-nums text-primary-text">43 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-primary-blue" style="width:90%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Vegetation Index (NDVI)</span><span class="font-label tabular-nums text-primary-text">41 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-secondary-blue" style="width:85%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Tree Canopy Cover</span><span class="font-label tabular-nums text-primary-text">39 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-secondary-blue" style="width:81%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Impervious Surface %</span><span class="font-label tabular-nums text-primary-text">38 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-cyan-accent" style="width:79%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1"><span class="text-primary-text">Surface Albedo</span><span class="font-label tabular-nums text-warning-text">34 / 48</span></div>
+            <div class="w-full h-2.5 rounded-full bg-light-blue"><div class="h-full rounded-full bg-cyan-accent" style="width:71%"></div></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 3: Assessment Distribution Donut + Data Freshness Horizontal Bars + Assessment History Trend -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
+      <!-- Donut Chart -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col gap-4">
+        <header>
+          <h2 class="font-headline text-headline-md text-primary-text">Assessment Distribution</h2>
+          <p class="font-body text-body-sm text-secondary-text">Deterministic outcome categories (142 runs)</p>
+        </header>
+        <div class="flex items-center justify-center py-2">
+          <svg viewBox="0 0 180 180" class="w-40 h-40" role="img" aria-label="Donut chart showing 142 assessments">
+            <circle cx="90" cy="90" r="66" fill="none" stroke="#E8EDF4" stroke-width="20"></circle>
+            <circle cx="90" cy="90" r="66" fill="none" stroke="#2998F4" stroke-width="20" stroke-dasharray="190 415" stroke-dashoffset="0" transform="rotate(-90 90 90)"></circle>
+            <circle cx="90" cy="90" r="66" fill="none" stroke="#65D4EE" stroke-width="20" stroke-dasharray="135 415" stroke-dashoffset="-190" transform="rotate(-90 90 90)"></circle>
+            <circle cx="90" cy="90" r="66" fill="none" stroke="#7B8495" stroke-width="20" stroke-dasharray="90 415" stroke-dashoffset="-325" transform="rotate(-90 90 90)"></circle>
+            <text x="90" y="86" text-anchor="middle" fill="#172033" font-size="22" font-weight="700" font-family="Inter">142</text>
+            <text x="90" y="106" text-anchor="middle" fill="#5A6577" font-size="11" font-family="Inter">Total Runs</text>
+          </svg>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-border-subtle text-center">
+          <div><p class="font-label text-label-sm text-primary">Moderate</p><p class="font-label text-label-md text-primary-text tabular-nums">65</p></div>
+          <div><p class="font-label text-label-sm text-secondary-text">Low</p><p class="font-label text-label-md text-primary-text tabular-nums">46</p></div>
+          <div><p class="font-label text-label-sm text-secondary-text">Elevated</p><p class="font-label text-label-md text-primary-text tabular-nums">31</p></div>
+        </div>
+      </article>
+
+      <!-- Data Freshness -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+        <header>
+          <h2 class="font-headline text-headline-md text-primary-text">Data Freshness</h2>
+          <p class="font-body text-body-sm text-secondary-text">Fresh, stale, and unavailable indicator records</p>
+        </header>
+        <div class="flex flex-col gap-4 my-auto">
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1.5"><span class="text-primary-text">Fresh (≤ 30 days)</span><span class="font-label tabular-nums text-primary-text">204 records</span></div>
+            <div class="w-full h-3 rounded-full bg-muted-bg"><div class="h-full rounded-full bg-primary-blue" style="width:71%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1.5"><span class="text-primary-text">Stale (&gt; 30 days)</span><span class="font-label tabular-nums text-warning-text">55 records</span></div>
+            <div class="w-full h-3 rounded-full bg-muted-bg"><div class="h-full rounded-full bg-warning" style="width:19%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between font-body text-body-sm mb-1.5"><span class="text-primary-text">Unavailable</span><span class="font-label tabular-nums text-danger-text">29 records</span></div>
+            <div class="w-full h-3 rounded-full bg-muted-bg"><div class="h-full rounded-full bg-danger" style="width:10%"></div></div>
+          </div>
+        </div>
+        <p class="font-body text-body-sm text-secondary-text pt-2 border-t border-border-subtle">Total 288 indicator slots (48 areas × 6 indicators)</p>
+      </article>
+
+      <!-- Assessment History Trend -->
+      <article class="rounded-xl p-6 bg-card-bg border border-border-subtle shadow-sm flex flex-col justify-between gap-4">
+        <header>
+          <h2 class="font-headline text-headline-md text-primary-text">Assessment History Trend</h2>
+          <p class="font-body text-body-sm text-secondary-text">Monthly assessment runs logged</p>
+        </header>
+        <svg viewBox="0 0 300 150" class="w-full h-36" role="img" aria-label="Line chart of monthly assessment activity">
+          <line x1="20" y1="125" x2="285" y2="125" stroke="#E8EDF4"></line>
+          <line x1="20" y1="80" x2="285" y2="80" stroke="#E8EDF4" stroke-dasharray="3 3"></line>
+          <line x1="20" y1="35" x2="285" y2="35" stroke="#E8EDF4" stroke-dasharray="3 3"></line>
+          <polyline points="28,108 78,94 128,88 178,62 228,50 278,32" fill="none" stroke="#2998F4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle cx="28" cy="108" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+          <circle cx="78" cy="94" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+          <circle cx="128" cy="88" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+          <circle cx="178" cy="62" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+          <circle cx="228" cy="50" r="4" fill="#FFFFFF" stroke="#2998F4" stroke-width="2.5"></circle>
+          <circle cx="278" cy="32" r="5" fill="#2998F4" stroke="#FFFFFF" stroke-width="2"></circle>
+          <text x="28" y="143" text-anchor="middle" fill="#7B8495" font-size="10" font-family="Inter">Jun</text>
+          <text x="78" y="143" text-anchor="middle" fill="#7B8495" font-size="10" font-family="Inter">Jul</text>
+          <text x="128" y="143" text-anchor="middle" fill="#7B8495" font-size="10" font-family="Inter">Aug</text>
+          <text x="178" y="143" text-anchor="middle" fill="#7B8495" font-size="10" font-family="Inter">Sep</text>
+          <text x="228" y="143" text-anchor="middle" fill="#7B8495" font-size="10" font-family="Inter">Oct</text>
+          <text x="278" y="143" text-anchor="middle" fill="#172033" font-weight="600" font-size="10" font-family="Inter">Nov</text>
+        </svg>
+        <p class="font-body text-body-sm text-secondary-text pt-2 border-t border-border-subtle">Peak activity in Nov 2026 (32 runs · Demo Data)</p>
+      </article>
+    </section>
+
+  </main>
+
+
+</body></html>

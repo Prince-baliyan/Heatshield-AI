@@ -49,15 +49,20 @@ For a four-person team, rotate review responsibilities so the person implementin
 - Frontend development may use labelled mock responses, but mock values must never be represented as real observations.
 - API field changes must update `API_SPEC.md` and frontend tests in the same task.
 
-## 4. Implemented Phase 1 task status
+## 4. Implemented MVP task status
 
 | ID | Task | Status | Evidence |
 |---|---|---|---|
-| HS-R01 | Demo Meerut city and city-level area setup | COMPLETE for implementation; MySQL test suite blocked | Repeatable `setup_demo_city` command created exactly one city and one city-level area and remained repeatable |
-| HS-R02 | City and area read APIs | COMPLETE for implementation; MySQL test suite blocked | Live smoke checks passed for `/api/v1/cities/`, `/api/v1/areas/`, and `/api/v1/cities/{city_id}/areas/` |
-
-Both tasks remain subject to actual database-backed test execution. The project has no
-frontend implementation changes in this phase.
+| HS-001 to HS-007 | Foundation, Django/MySQL setup, models & migrations | COMPLETE | `manage.py check`, `showmigrations`, `makemigrations --check` |
+| HS-008 to HS-009 | Admin workflow & Open-Meteo import/validation pipeline | COMPLETE | `AdminDataManagement.tsx`, `open_meteo_import.py`, `datasets/tests.py` |
+| HS-010 to HS-013 | Scoring config, normalization (`direct`/`inverse`), coverage gate, breakdown | COMPLETE | `engine.py`, `assessments/tests.py` |
+| HS-014 | City, area, comparison, auth, inventory, assessment, and export APIs | COMPLETE | `cities/views.py`, `assessments/views.py`, `datasets/views.py` |
+| HS-015 to HS-017 | TypeScript React UI, central API client, dashboard, detail & export views | COMPLETE | `npm run typecheck`, `npm run build` |
+| HS-018 | Representative point map visualization (OSM embed + Grid Radar) | PARTIAL | Representative point implemented; polygon/Leaflet map deferred |
+| HS-019 | Backend integration tests + frontend logic/state tests + E2E browser suites | PARTIAL | 220 Django tests pass; 11 Node/`esbuild` mocked-fetch/SSR tests pass (`npm test`); Parts 5 & 6 Chrome CDP browser E2E (`tests/e2e/run_browser_test.js`, `tests/e2e/run_extended_browser_test.js`) passed on `heatshield_ai_e2e` (prior to Part 7 HTML export template edit); mounted-DOM `jsdom`/RTL unit tests pending |
+| HS-020 | Demo setup/reset commands (`setup_demo_city`, `setup_recommendation_rules`, `import_open_meteo`) | COMPLETE | Management commands tested |
+| HS-021 | Production deployment configuration & hardening | PARTIAL | Conditional env hardening & `STATIC_ROOT` in `settings.py` (`collectstatic --dry-run` passes) + `docs/DEPLOYMENT.md`; Redis shared cache & live prod deployment pending |
+| HS-022 | Accessibility and performance review | PARTIAL | Responsive/keyboard semantics in UI; formal audit pending |
 
 ## 5. Issue template
 

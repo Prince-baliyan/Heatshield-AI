@@ -1,22 +1,32 @@
 
 # HeatShield AI — Repository Structure
 
-**Phase:** Development Foundation
-**Status:** Current repository structure verified; future folders are planned separately.
+**Status:** Aligned with implemented MVP workspace.
 
 ## 1. Current repository structure
 
-The following structure reflects files and directories verified in the current development repository. Generated files, virtual environments, dependency directories, and local secrets are excluded.
+The following structure reflects files and directories verified in the current repository. Generated files (`frontend/dist`, `staticfiles/`), virtual environments (`.venv`), `node_modules/`, and local `.env` / `.sql` artifacts are excluded.
 
 ```text
 HeatShield-AI/
 ├── backend/
 │   ├── apps/
 │   │   ├── assessments/
+│   │   │   ├── management/commands/
+│   │   │   ├── migrations/
+│   │   │   └── templates/assessments/
+│   │   ├── authentication/
 │   │   ├── cities/
+│   │   │   ├── management/commands/
+│   │   │   └── migrations/
 │   │   ├── common/
 │   │   ├── datasets/
+│   │   │   ├── management/commands/
+│   │   │   ├── migrations/
+│   │   │   ├── providers/
+│   │   │   └── services/
 │   │   └── indicators/
+│   │       └── migrations/
 │   ├── config/
 │   │   ├── settings.py
 │   │   ├── urls.py
@@ -27,12 +37,23 @@ HeatShield-AI/
 │   ├── README.md
 │   └── .env.example
 ├── frontend/
+│   ├── scripts/
+│   │   └── run_component_tests.mjs
 │   ├── src/
+│   │   ├── app/
+│   │   ├── auth/
+│   │   ├── components/
+│   │   │   ├── layout/
+│   │   │   ├── sections/
+│   │   │   └── ui/
 │   │   ├── services/
 │   │   │   └── api.ts
 │   │   ├── App.tsx
 │   │   ├── main.tsx
 │   │   └── styles.css
+│   ├── tests/
+│   │   ├── component_states.test.tsx
+│   │   └── interactive_behavior.test.tsx
 │   ├── index.html
 │   ├── package.json
 │   ├── package-lock.json
@@ -44,6 +65,15 @@ HeatShield-AI/
 ├── data/
 │   └── fixtures/
 ├── docs/
+│   ├── COLLEGE_DEMO_GUIDE.md
+│   ├── COLLEGE_DEMO_SCRIPT.md
+│   └── COLLEGE_DEMO_TROUBLESHOOTING.md   (plus architecture, API, DB, deployment, and test docs)
+├── tests/
+│   └── e2e/
+│       ├── README.md
+│       ├── part6_fixtures.py
+│       ├── run_browser_test.js
+│       └── run_extended_browser_test.js
 ├── DOCUMENTATION_BLUEPRINT.md
 ├── .gitignore
 └── README.md
@@ -54,68 +84,40 @@ HeatShield-AI/
 The project follows a modular monolith architecture:
 
 - Backend: Django and Django REST Framework.
-- Database: MySQL Server 8.0.
-- Database driver: mysqlclient.
+- Database: MySQL Server 8.0 (`mysqlclient`).
 - Frontend: React, TypeScript, Vite and Tailwind CSS.
 - API: REST endpoints under `/api/v1/`.
-- Database connection: Environment-based configuration.
-- Local development: Separate frontend and backend processes.
+- Database connection: Environment-based configuration (`backend/.env`).
+- Local development: Separate frontend (`127.0.0.1:5173`) and backend (`127.0.0.1:8000`) processes.
 
 Do not introduce microservices for the MVP.
 
-**Implementation status:** The technology stack and development environment
-are configured, but this does not establish that the application features
-are implemented or complete. Feature completion must be verified through
-code review and testing.
-
 ## 3. Backend app responsibilities
 
-- `common`: Shared utilities and health endpoint.
-- `cities`: City and analysis-area registry.
-- `datasets`: Dataset and source management.
-- `indicators`: Indicator definitions and observations.
-- `assessments`: Assessment and scoring functionality.
-
-The application directories currently exist, but their business models and implementation are not complete.
+- `common`: Health endpoint (`GET /api/v1/health/`) and settings/admin verification tests.
+- `authentication`: CSRF, student registration, session login/logout, and `/auth/me/`.
+- `cities`: City/area registry, representative coordinates, readiness diagnostics, and area comparison.
+- `datasets`: Data source/dataset provenance, demo/IMD weather provider routing, Open-Meteo importer, inventory and staff admin APIs.
+- `indicators`: Indicator observations, spatial resolution guards, and quality statuses.
+- `assessments`: Deterministic scoring engine, rule-based recommendations, assessment persistence/idempotency, and CSV/HTML report exports.
 
 ## 4. Frontend responsibilities
 
-- `App.tsx`: Main application component.
-- `main.tsx`: Frontend entry point.
-- `services/api.ts`: API communication.
-- `styles.css`: Global styling.
-- `vite.config.ts`: Vite and frontend plugin configuration.
+- `App.tsx` & `main.tsx`: Entry point and custom pathname routing (`/`, `/login`, `/register`, `/app/*`).
+- `auth/`: `AuthContext` session restoration and `AuthPage` login/registration forms.
+- `app/`: Protected workspace (`DashboardOverview`, `AssessmentCreatePage`, `AssessmentAnalytics`, `AssessmentHistoryPage`, `AssessmentDetailPage`, `RecommendationsPage`, `LocationsPage`, `AreaComparisonPage`, `AdminDataManagement`, `ProfilePage`).
+- `components/`: Public landing sections, layout shell, and shared UI primitives.
+- `services/api.ts`: Centralized cookie/CSRF-aware Fetch API client and TypeScript contracts.
 
-Feature-specific components, routing and map integration are future implementation work.
+## 5. Deferred structure
 
-## 5. Planned structure
-
-The following directories may be introduced when their implementation tasks begin:
+Directories not yet created (introduce only when justified by future tasks):
 
 ```text
-backend/
-└── tests/
-
-frontend/src/
-├── app/
-├── assets/
-├── components/
-├── features/
-│   ├── cities/
-│   ├── map/
-│   ├── assessments/
-│   └── data-quality/
-├── hooks/
-├── lib/
-├── styles/
-└── types/
-
 data/
 ├── raw/
 └── processed/
 ```
-
-These are planned locations, not currently verified directories. Create them only when required by an implementation task.
 
 ## 6. Repository rules
 

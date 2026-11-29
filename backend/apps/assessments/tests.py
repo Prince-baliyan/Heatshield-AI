@@ -251,6 +251,7 @@ class AssessmentModelTests(SimpleTestCase):
         self.assertEqual(first, second)
 
 
+@override_settings(DEMO_MODE_ENABLED=True)
 class AssessmentEngineTests(SimpleTestCase):
     def _valid_inputs(self):
         return [
@@ -480,6 +481,81 @@ class AssessmentEngineTests(SimpleTestCase):
         with self.assertRaisesRegex(ValueError, "Minimum coverage"):
             replace(MVP_CONFIGURATION, minimum_coverage=Decimal("101"))
 
+    def test_invalid_indicator_direction_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "direction"):
+            replace(
+                MVP_CONFIGURATION,
+                indicators=(
+                    replace(
+                        MVP_CONFIGURATION.indicators[0],
+                        direction="sideways",
+                    ),
+                    MVP_CONFIGURATION.indicators[1],
+                ),
+            )
+
+    def test_equal_normalization_bounds_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "bounds"):
+            replace(
+                MVP_CONFIGURATION,
+                indicators=(
+                    replace(
+                        MVP_CONFIGURATION.indicators[0],
+                        lower_bound=Decimal("30"),
+                        upper_bound=Decimal("30"),
+                    ),
+                    MVP_CONFIGURATION.indicators[1],
+                ),
+            )
+
+    def test_inverse_indicator_direction_computes_one_minus_normalized(self):
+        inverse_config = replace(
+            MVP_CONFIGURATION,
+            indicators=(
+                replace(
+                    MVP_CONFIGURATION.indicators[0],
+                    direction="direct",
+                ),
+                replace(
+                    MVP_CONFIGURATION.indicators[1],
+                    direction="inverse",
+                ),
+            ),
+        )
+        # Temp: (35 - 25) / (45 - 25) = 0.50 -> 0.50 * 0.70 = 0.35
+        # Humidity (inverse): 1 - (75 - 30) / (90 - 30) = 1 - 0.75 = 0.25 -> 0.25 * 0.30 = 0.075
+        # Score: 100 * (0.35 + 0.075) = 42.50
+        result = score_inputs(
+            [
+                AssessmentInput(
+                    code="AIR_TEMPERATURE",
+                    numeric_value=Decimal("35"),
+                    text_value=None,
+                    unit="degree_celsius",
+                    quality_status="VALID",
+                    data_class="observed",
+                    provenance="Test",
+                    period="2026-11-20 to 2026-11-20",
+                ),
+                AssessmentInput(
+                    code="RELATIVE_HUMIDITY",
+                    numeric_value=Decimal("75"),
+                    text_value=None,
+                    unit="percent",
+                    quality_status="VALID",
+                    data_class="observed",
+                    provenance="Test",
+                    period="2026-11-20 to 2026-11-20",
+                ),
+            ],
+            configuration=inverse_config,
+        )
+        self.assertEqual(result.status, "SCORED")
+        self.assertEqual(result.score, Decimal("42.50"))
+        by_code = {item.code: item for item in result.indicators}
+        self.assertEqual(by_code["AIR_TEMPERATURE"].normalized_value, Decimal("0.5000"))
+        self.assertEqual(by_code["RELATIVE_HUMIDITY"].normalized_value, Decimal("0.2500"))
+
     def test_pagination_limits_are_documented_defaults(self):
         self.assertEqual(AssessmentPagination.page_size, 20)
         self.assertEqual(AssessmentPagination.page_size_query_param, "page_size")
@@ -592,6 +668,7 @@ class RecommendationEvaluatorTests(SimpleTestCase):
             )
 
 
+@override_settings(DEMO_MODE_ENABLED=True)
 class AssessmentAPIValidationTests(SimpleTestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
@@ -620,6 +697,7 @@ class AssessmentAPIValidationTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 401)
 
+@override_settings(DEMO_MODE_ENABLED=True)
 class AssessmentPersistenceTests(TestCase):
     def setUp(self):
         self.city = City.objects.create(
@@ -889,6 +967,70 @@ class AssessmentPersistenceTests(TestCase):
                 for item in serialized["warnings"])
         )
 
+    def test_historical_mode_can_select_specific_observation_date(self):
+        old_day = timezone.localdate() - timedelta(days=150)
+        recent_cool_day = timezone.localdate() - timedelta(days=8)
+        self.add_observation(
+            "AIR_TEMPERATURE",
+            "30.1",
+            "degree_celsius",
+            period_start=old_day,
+            period_end=old_day,
+        )
+        self.add_observation(
+            "RELATIVE_HUMIDITY",
+            "64.0",
+            "percent",
+            period_start=old_day,
+            period_end=old_day,
+        )
+        self.add_observation(
+            "AIR_TEMPERATURE",
+            "18.4",
+            "degree_celsius",
+            period_start=recent_cool_day,
+            period_end=recent_cool_day,
+        )
+        self.add_observation(
+            "RELATIVE_HUMIDITY",
+            "73.0",
+            "percent",
+            period_start=recent_cool_day,
+            period_end=recent_cool_day,
+        )
+
+        run = assess_area(
+            self.area,
+            source="observations",
+            assessment_mode="historical",
+            observation_date=old_day,
+        )
+        self.assertEqual(run.status, "SCORED")
+        self.assertEqual(run.score, Decimal("34.85"))
+
+        from django.contrib.auth import get_user_model
+
+        test_user = get_user_model().objects.create_user(
+            username="hist-date-tester",
+            password="test-password",
+        )
+        api_client = APIClient()
+        api_client.force_authenticate(user=test_user)
+        api_resp = api_client.post(
+            reverse("assessment-list"),
+            {
+                "area_id": self.area.pk,
+                "source": "observations",
+                "assessment_mode": "historical",
+                "observation_date": old_day.isoformat(),
+            },
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="hist-date-test-1",
+        )
+        self.assertEqual(api_resp.status_code, 201, api_resp.data)
+        self.assertEqual(api_resp.data["status"], "SCORED")
+        self.assertEqual(api_resp.data["score"], "34.85")
+
     def test_valid_matched_period_derived_observations_can_be_scored(self):
         self.dataset.data_class = "derived"
         self.dataset.save()
@@ -1060,6 +1202,7 @@ class RecommendationRuleSetupTests(TestCase):
         self.assertFalse(rule.is_active)
 
 
+@override_settings(DEMO_MODE_ENABLED=True)
 class AssessmentAPITests(TestCase):
     @patch("apps.assessments.engine.get_weather_provider")
     def test_stored_observation_mode_does_not_fall_back_to_demo(self, get_provider):
@@ -1749,6 +1892,61 @@ class AssessmentAPITests(TestCase):
 
         self.assertEqual(response.status_code, 422)
 
+    def test_inactive_city_area_is_rejected_for_creation_history_and_latest(self):
+        inactive_city = City.objects.create(
+            name="Inactive City",
+            state_name="Test State",
+            country_code="IN",
+            status="INACTIVE",
+        )
+        inactive_area = Area.objects.create(
+            city=inactive_city,
+            area_name="Inactive City Area",
+            area_type="city",
+        )
+        AssessmentRun.objects.create(
+            area=inactive_area,
+            user=self.user,
+            method_version="method-v1",
+            configuration_version="config-v1",
+            data_class="unavailable",
+            status="INSUFFICIENT_DATA",
+            run_at=timezone.now(),
+        )
+
+        create_response = self.client.post(
+            reverse("assessment-list"),
+            {"area_id": inactive_area.pk, "source": "observations"},
+            format="json",
+        )
+        history_response = self.client.get(
+            reverse("area-assessment-history", kwargs={"area_id": inactive_area.pk})
+        )
+        latest_response = self.client.get(
+            reverse("area-latest-assessment", kwargs={"area_id": inactive_area.pk})
+        )
+
+        for response in (create_response, history_response, latest_response):
+            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.data["error"]["code"], "AREA_NOT_FOUND")
+
+        active_create = self.client.post(
+            reverse("assessment-list"),
+            {"area_id": self.area.pk, "source": "observations"},
+            format="json",
+        )
+        self.assertEqual(active_create.status_code, 201)
+        active_history = self.client.get(
+            reverse("area-assessment-history", kwargs={"area_id": self.area.pk})
+        )
+        active_latest = self.client.get(
+            reverse("area-latest-assessment", kwargs={"area_id": self.area.pk})
+        )
+        self.assertEqual(active_history.status_code, 200)
+        self.assertEqual(active_history.data["count"], 1)
+        self.assertEqual(active_latest.status_code, 200)
+        self.assertEqual(active_latest.data["id"], active_create.data["id"])
+
 
 @skipUnless(
     connection.features.has_select_for_update,
@@ -1993,3 +2191,288 @@ class AssessmentExportAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data["error"]["code"], "INVALID_EXPORT_FORMAT")
+
+    def test_html_export_escapes_malicious_script_and_html_tags(self):
+        malicious_city = City.objects.create(
+            name="<script>alert('city')</script>",
+            state_name="<b>UP</b>",
+            country_code="IN",
+            status="ACTIVE",
+        )
+        malicious_area = Area.objects.create(
+            city=malicious_city,
+            area_name="<img src=x onerror=alert(1)>",
+            area_type="city",
+        )
+        malicious_run = AssessmentRun.objects.create(
+            area=malicious_area,
+            user=self.user,
+            method_version="weighted-relative-index-v1",
+            configuration_version="config-v1",
+            score=Decimal("50.00"),
+            risk_category="illustrative_moderate",
+            data_coverage=Decimal("100.00"),
+            data_class="derived",
+            status="SCORED",
+            run_at=timezone.now(),
+        )
+        AssessmentIndicator.objects.create(
+            assessment_run=malicious_run,
+            indicator_code="NOTES_IND",
+            input_value_text="<svg onload=alert('ind')>",
+            quality_status="NOT_APPLICABLE",
+            explanation="Explanation <script>bad()</script>",
+        )
+        rule = RecommendationRule.objects.create(
+            rule_code="XSS_TEST_RULE",
+            title="<script>alert('title')</script>",
+            condition_config={"all": [{"field": "status", "operator": "eq", "value": "SCORED"}]},
+            recommendation_text="<iframe src=javascript:alert(1)></iframe>",
+            priority="high",
+            version="1.0",
+            is_active=True,
+        )
+        AssessmentRecommendation.objects.create(
+            assessment_run=malicious_run,
+            recommendation_rule=rule,
+            rule_version_applied="1.0",
+            rule_snapshot={
+                "rule_code": rule.rule_code,
+                "title": rule.title,
+                "recommendation_text": rule.recommendation_text,
+                "priority": rule.priority,
+                "version": rule.version,
+            },
+            trigger_explanation="Matched <script>alert('trigger')</script>",
+        )
+
+        response = self.client.get(
+            reverse("assessment-export", kwargs={"pk": malicious_run.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertNotIn("<script>alert(", html)
+        self.assertNotIn("<img src=x onerror=alert(1)>", html)
+        self.assertNotIn("<svg onload=alert('ind')>", html)
+        self.assertNotIn("<iframe src=javascript:alert(1)>", html)
+        self.assertIn("&lt;script&gt;alert(&#x27;city&#x27;)&lt;/script&gt;", html)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
+        self.assertIn("&lt;svg onload=alert(&#x27;ind&#x27;)&gt;", html)
+        self.assertIn("&lt;iframe src=javascript:alert(1)&gt;", html)
+
+    def test_csv_export_neutralizes_formula_injection_while_preserving_numbers(self):
+        formula_city = City.objects.create(
+            name="=CMD('calc')",
+            state_name="+SUM(1,2)",
+            country_code="IN",
+            status="ACTIVE",
+        )
+        formula_area = Area.objects.create(
+            city=formula_city,
+            area_name="@HYPERLINK(\"http://evil\")",
+            area_type="city",
+            latitude=Decimal("-12.345678"),
+            longitude=Decimal("77.706192"),
+        )
+        formula_run = AssessmentRun.objects.create(
+            area=formula_area,
+            user=self.user,
+            method_version="weighted-relative-index-v1",
+            configuration_version="config-v1",
+            score=Decimal("45.50"),
+            risk_category="illustrative_moderate",
+            data_coverage=Decimal("100.00"),
+            data_class="derived",
+            status="SCORED",
+            run_at=timezone.now(),
+        )
+        AssessmentIndicator.objects.create(
+            assessment_run=formula_run,
+            indicator_code="AIR_TEMPERATURE",
+            input_value_numeric=Decimal("-5.250000"),
+            normalized_value=Decimal("0.0000"),
+            weight_used=Decimal("0.7000"),
+            contribution=Decimal("0.0000"),
+            quality_status="INVALID",
+            explanation="-2+3*cmd|' /C calc'!A0",
+        )
+
+        response = self.client.get(
+            reverse("assessment-export", kwargs={"pk": formula_run.pk}),
+            {"format": "csv"},
+        )
+        self.assertEqual(response.status_code, 200)
+        csv_text = response.content.decode("utf-8")
+        self.assertIn("'@HYPERLINK", csv_text)
+        self.assertIn("'=CMD('calc')", csv_text)
+        self.assertIn("'-2+3*cmd|", csv_text)
+        # Valid negative numeric value remains unquoted as numeric data
+        self.assertIn(",-5.250000,", csv_text)
+        # Documented section header remains intact
+        self.assertIn("# HeatShield AI — Assessment Report", csv_text)
+
+    def test_html_export_includes_data_class_provenance_and_illustrative_notice(self):
+        response = self.client.get(
+            reverse("assessment-export", kwargs={"pk": self.run.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(response.status_code, 200)
+        derived_html = response.content.decode("utf-8")
+        self.assertIn("Data Class", derived_html)
+        self.assertIn("DERIVED", derived_html)
+        self.assertIn("Temperature observation", derived_html)
+        self.assertNotIn("Illustrative Demonstration Data:", derived_html)
+
+        demo_run = AssessmentRun.objects.create(
+            area=self.area,
+            user=self.user,
+            method_version="weighted-relative-index-v1",
+            configuration_version="config-v1",
+            score=Decimal("74.00"),
+            risk_category="illustrative_high",
+            data_coverage=Decimal("100.00"),
+            data_class="illustrative",
+            status="SCORED",
+            run_at=timezone.now(),
+        )
+        AssessmentIndicator.objects.create(
+            assessment_run=demo_run,
+            indicator_code="AIR_TEMPERATURE",
+            input_value_numeric=Decimal("39.0"),
+            normalized_value=Decimal("0.70"),
+            weight_used=Decimal("0.70"),
+            contribution=Decimal("0.49"),
+            quality_status="LOW_CONFIDENCE",
+            explanation="Air temperature: HeatShield-AI Synthetic Demonstration (Illustrative); data class illustrative.",
+        )
+
+        demo_response = self.client.get(
+            reverse("assessment-export", kwargs={"pk": demo_run.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(demo_response.status_code, 200)
+        demo_html = demo_response.content.decode("utf-8")
+        self.assertIn("ILLUSTRATIVE", demo_html)
+        self.assertIn("Illustrative Demonstration Data:", demo_html)
+        self.assertIn("not an observed weather assessment", demo_html)
+        self.assertIn("HeatShield-AI Synthetic Demonstration (Illustrative)", demo_html)
+
+    def test_insufficient_data_export_shows_not_calculated_and_diagnostic_reasons(self):
+        insufficient_run = AssessmentRun.objects.create(
+            area=self.area,
+            user=self.user,
+            method_version="weighted-relative-index-v1",
+            configuration_version="config-v1",
+            assessment_warnings=[
+                "AIR_TEMPERATURE was excluded because its period ended 9 days ago, beyond the configured 7-day maximum age.",
+                "No score is produced unless every configured indicator is eligible.",
+            ],
+            score=None,
+            risk_category=None,
+            data_coverage=Decimal("0.00"),
+            data_class="unavailable",
+            status="INSUFFICIENT_DATA",
+            run_at=timezone.now(),
+        )
+        AssessmentIndicator.objects.create(
+            assessment_run=insufficient_run,
+            indicator_code="AIR_TEMPERATURE",
+            input_value_numeric=Decimal("18.40"),
+            normalized_value=None,
+            weight_used=None,
+            contribution=None,
+            quality_status="STALE",
+            explanation="Air temperature: Open-Meteo Weather API / Open-Meteo Daily Archive; data class derived; period 2026-11-20 to 2026-11-20.",
+        )
+
+        html_resp = self.client.get(
+            reverse("assessment-export", kwargs={"pk": insufficient_run.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(html_resp.status_code, 200)
+        html = html_resp.content.decode("utf-8")
+        self.assertIn("NOT CALCULATED", html)
+        self.assertIn("Why Vulnerability Score &amp; Risk Category Were Not Calculated", html)
+        self.assertIn("18.4 °C", html)
+        self.assertIn("STALE", html)
+        self.assertIn("ended 9 days ago", html)
+        self.assertIn("window.print()", html)
+
+        csv_resp = self.client.get(
+            reverse("assessment-export", kwargs={"pk": insufficient_run.pk}),
+            {"format": "csv"},
+        )
+        self.assertEqual(csv_resp.status_code, 200)
+        csv_text = csv_resp.content.decode("utf-8")
+        self.assertIn("NOT CALCULATED", csv_text)
+        self.assertIn("18.400000", csv_text)
+
+    def test_district_assessment_export_supports_scored_and_insufficient_reports(self):
+        from .models import DistrictAssessment
+
+        da = DistrictAssessment.objects.create(
+            user=self.user,
+            state_name="Uttar Pradesh",
+            district_id="76128533B53139030259217",
+            district_name="Lucknow",
+            district_iso="IN-UP",
+            assessment_mode="forecast",
+            horizon_hours=24,
+            status="SCORED",
+            method_version="district-heat-hazard-v1",
+            data_class="forecast",
+            data_coverage=Decimal("100.00"),
+            data_quality="VALID",
+            risk_zone="GREEN",
+            risk_category="Low",
+            temperature_c=Decimal("24.3"),
+            apparent_temperature_c=Decimal("24.6"),
+            relative_humidity_percent=Decimal("45.6"),
+            wind_speed_kmh=Decimal("2.9"),
+            heat_index_c=Decimal("23.9"),
+            weather_source="Open-Meteo Weather API",
+            demographic_status="AVAILABLE",
+            total_population=Decimal("9350000"),
+            population_density=Decimal("3682"),
+            warnings=["Forecast only."],
+            readiness_details={},
+            run_at=timezone.now(),
+        )
+        resp = self.client.get(
+            reverse("district-assessment-export", kwargs={"pk": da.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+        self.assertIn("Lucknow District Assessment Report", html)
+        self.assertIn("GREEN — Low", html)
+        self.assertIn("window.print()", html)
+        self.assertIn("3,682 /km²", html)
+
+        da_insufficient = DistrictAssessment.objects.create(
+            user=self.user,
+            state_name="Uttar Pradesh",
+            district_id="76128533B61760400952464",
+            district_name="Meerut",
+            district_iso="IN-UP",
+            assessment_mode="observational",
+            status="INSUFFICIENT_DATA",
+            method_version="district-heat-hazard-v1",
+            data_class="unavailable",
+            data_coverage=Decimal("0.00"),
+            data_quality="UNAVAILABLE",
+            risk_zone="GREY",
+            risk_category="No valid data",
+            demographic_status="AVAILABLE",
+            readiness_details={"blocker": "No active approved ground weather station dataset exists."},
+            run_at=timezone.now(),
+        )
+        resp_ins = self.client.get(
+            reverse("district-assessment-export", kwargs={"pk": da_insufficient.pk}),
+            {"format": "html"},
+        )
+        self.assertEqual(resp_ins.status_code, 200)
+        ins_html = resp_ins.content.decode("utf-8")
+        self.assertIn("NOT CALCULATED", ins_html)
+        self.assertIn("No active approved ground weather station dataset exists.", ins_html)

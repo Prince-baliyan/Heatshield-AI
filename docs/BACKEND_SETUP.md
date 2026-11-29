@@ -18,21 +18,19 @@ The backend must not:
 - Calculate scores from unapproved indicator configurations.
 - Expose secrets or unrestricted admin operations.
 
-## 2. Initial Django project
+## 2. Django project structure
 
-Create a Django project package named `config` and use separate settings modules:
-- `config.settings.base`
-- `config.settings.development`
-- `config.settings.production`
+The Django project package is `config` and uses a single environment-driven settings module (`config/settings.py`) that loads `backend/.env` via `python-dotenv` and enforces production security gates when `DJANGO_DEBUG=False`.
 
-Create Django apps as implementation tasks become ready:
+Implemented Django apps inside `backend/apps/`:
 - `apps.common`
+- `apps.authentication`
 - `apps.cities`
 - `apps.datasets`
 - `apps.indicators`
 - `apps.assessments`
 
-Add `apps/__init__.py` and each app's `__init__.py` where required. Keep app configuration and migrations inside each Django app.
+Keep app configuration and migrations inside each Django app.
 
 ## 3. Settings requirements
 
@@ -97,4 +95,4 @@ Before a backend task is complete:
 
 ## 7. Dependency policy
 
-Select compatible versions as a team, verify compatibility against official release documentation, then pin exact versions in `requirements.txt` or the chosen lockfile. Do not install unpinned latest versions in a reproducibility-critical release branch.
+`backend/requirements.txt` currently uses compatible version ranges (`>=`), while `docs/TECH_STACK.md` and `docs/VERSION_POLICY.md` record the verified local versions. Adopting an exact backend lockfile or pinned requirements before production release remains a pending release decision. Do not install unverified packages directly into a release environment without updating `requirements.txt` and running backend tests.

@@ -2,7 +2,7 @@
 
 **Base path:** `/api/v1/`
 **Style:** REST JSON
-**Status:** Authentication, assessment, city, area and authenticated inventory listing endpoints below are implemented.
+**Status:** Authentication, assessment, city, area, authenticated inventory listing and area-summary export endpoints below are implemented.
 
 ## 1. General conventions
 
@@ -168,30 +168,34 @@ Database degradation returns HTTP `503` with `database: "error"`.
 
 ### `GET /api/v1/weather/`
 
-Returns public weather-provider output for a location. The query parameter defaults
-to `Meerut` when omitted. This endpoint does not create or persist observations or
-assessments.
+Returns public weather-provider output for a location. Query parameters: `location` (defaults to `Meerut` when omitted; blank values are rejected) and optional `scenario` (`standard` [default], `hot_dry`, `hot_humid`, `moderate`, `heavy_rainfall`). This endpoint does not create or persist observations or assessments.
 
-The configured demo provider explicitly labels data as illustrative:
+The configured demo provider explicitly labels data as illustrative and includes `scoring_eligibility` / `scoring_note` metadata:
 ```json
 {
-  "source": "HeatShield-AI Illustrative Demo Dataset",
+  "source": "HeatShield-AI Synthetic Demonstration (Illustrative) — Standard illustration",
   "data_class": "illustrative",
   "location": "Meerut",
   "spatial_resolution": "illustrative_city_level",
+  "scenario_id": "standard",
+  "scenario_name": "Standard illustration",
+  "scoring_eligibility": "eligible",
+  "scoring_note": null,
   "quality_status": "ILLUSTRATIVE_NOT_OBSERVED"
 }
 ```
 
-An unimplemented provider, including the currently unimplemented IMD provider,
-returns HTTP `400` with an explanatory error; it must not return an assumed score
-or observation.
+Errors return HTTP `400` using the standard `{"error": {"code", "message"}}` envelope (`INVALID_WEATHER_REQUEST` for blank location or unsupported scenario; `WEATHER_PROVIDER_UNAVAILABLE` for an unimplemented or unavailable provider, including `imd`). It never returns an assumed score or observation.
 
 ### `GET /api/v1/cities/`
 
-Returns configured cities using page-number pagination.
+Returns only active cities with at least one area whose existing
+`compute_area_readiness(area).assessment_ready` result is true. Eligibility is
+computed independently for each area; indicators from separate areas are never
+combined. Coverage is computed from active observed/derived datasets with
+approved sources and does not include illustrative data.
 
-Example response:
+Example response — all areas ready:
 ```json
 {
   "count": 1,
@@ -203,19 +207,78 @@ Example response:
       "name": "Meerut",
       "state_name": "Uttar Pradesh",
       "country_code": "IN",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "coverage": {
+        "status": "SUPPORTED",
+        "ready_area_count": 2,
+        "total_area_count": 2,
+        "required_indicators": [
+          "AIR_TEMPERATURE",
+          "RELATIVE_HUMIDITY"
+        ]
+      }
     }
   ]
 }
 ```
 
-The default page size is 20; `page_size` may be set up to 100.
+Example response — mixed readiness (one ready area, one not ready):
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "Meerut",
+      "state_name": "Uttar Pradesh",
+      "country_code": "IN",
+      "status": "ACTIVE",
+      "coverage": {
+        "status": "SUPPORTED",
+        "ready_area_count": 1,
+        "total_area_count": 2,
+        "required_indicators": [
+          "AIR_TEMPERATURE",
+          "RELATIVE_HUMIDITY"
+        ]
+      }
+    }
+  ]
+}
+```
+
+`coverage.status` is always `SUPPORTED` for a city in this endpoint.
+`ready_area_count` and `total_area_count` are non-negative integers; returned
+cities have at least one area and one ready area. `required_indicators` is the
+current required-indicator list. Cities with no areas or no ready areas are
+omitted. A city with mixed readiness remains listed; its counts disclose the
+ready and total areas.
+
+The empty response uses the same pagination envelope:
+```json
+{
+  "count": 0,
+  "next": null,
+  "previous": null,
+  "results": []
+}
+```
+
+The default page size is 20; `page_size` may be set up to 100. Eligibility is
+applied before pagination, so `count`, `next`, `previous`, and page contents
+describe only qualifying cities. Existing ordering by country, state, and
+city name is preserved.
 
 ### `GET /api/v1/areas/`
 
-Returns configured areas using page-number pagination. Optional `city_id` filters areas
-by their parent city. An invalid `city_id` returns `400`; an unknown city ID with no
-filter behavior is handled only by the city-specific endpoint below.
+Returns areas for all active cities using page-number pagination, independently
+of the coverage-gated city list. This preserves diagnostics for active areas
+belonging to cities that currently have no ready area. Optional `city_id` filters
+areas by their parent city. An invalid `city_id` returns `400`; an unknown city
+ID returns an empty result. The city-specific endpoint below returns `404` for
+an unknown or inactive city.
 
 Example response:
 ```json
@@ -258,7 +321,7 @@ Example response:
 }
 ```
 
-Representative coordinates are documented populated-place points (e.g. OpenStreetMap Nominatim); polygons are not stored or invented.
+Representative coordinates are documented populated-place points (e.g. OpenStreetMap Nominatim); polygons are not stored or invented. `assessment_ready: true` (`READY`) requires stored coordinates, fresh `VALID` aligned observations for both `AIR_TEMPERATURE` and `RELATIVE_HUMIDITY`, and values within provisional normalization bounds.
 
 ### `GET /api/v1/areas/{area_id}/`
 
@@ -266,8 +329,7 @@ Returns a single area with its readiness status, reasons, and representative poi
 
 ### `GET /api/v1/cities/{city_id}/areas/`
 
-Returns paginated areas belonging to an existing city. If the city exists but has no
-areas, it returns an empty paginated result. An unknown city returns `404`.
+Returns paginated areas belonging to an existing city using the same `AreaSerializer` fields as `GET /api/v1/areas/` (including representative coordinates and readiness metadata). If the city exists but has no areas, it returns an empty paginated result. An unknown city returns `404`.
 
 Example response:
 ```json
@@ -277,7 +339,7 @@ Example response:
   "previous": null,
   "results": [
     {
-      "id": 101,
+      "id": 1,
       "city_id": 1,
       "city": {
         "id": 1,
@@ -289,8 +351,19 @@ Example response:
       "area_code": null,
       "area_name": "Meerut City",
       "area_type": "city",
-      "latitude": null,
-      "longitude": null
+      "latitude": "28.996330",
+      "longitude": "77.706192",
+      "assessment_ready": false,
+      "is_assessment_ready": false,
+      "readiness_status": "NOT_READY",
+      "readiness_reasons": [],
+      "available_indicators": [],
+      "missing_indicators": [],
+      "latest_observation_period": null,
+      "observation_age_days": null,
+      "max_observation_age_days": 7,
+      "freshness_status": "MISSING",
+      "geometry_limitation": "Only a representative city-level point is available. Municipal or ward polygons are not stored and are not shown."
     }
   ]
 }
@@ -323,35 +396,29 @@ generate inventory records.
 Creates and persists a new assessment run. Each request creates a new run; previous runs are retained.
 Authentication is required.
 
-Request using the illustrative provider:
+Request using the illustrative provider (optional `scenario`: `standard`, `hot_dry`, `hot_humid`, `moderate`, `heavy_rainfall`):
 ```json
 {
   "area_id": 1,
-  "source": "demo"
+  "source": "demo",
+  "scenario": "moderate"
 }
 ```
 
-Request using the latest active stored observations:
+Request using the latest active stored observations (optional `assessment_mode`: `current` [default] or `historical`):
 ```json
 {
   "area_id": 1,
-  "source": "observations"
+  "source": "observations",
+  "assessment_mode": "current"
 }
 ```
 
-`source` defaults to `observations`. The `demo` source is restricted to a city-level Meerut area, requires the configured provider to identify its data as both illustrative and city-level, and always returns an assessment marked `data_class: "illustrative"`. The server does not accept a client-supplied score. Observation assessments with no usable inputs persist and return `data_class: "unavailable"`.
+`source` defaults to `observations` and `assessment_mode` defaults to `current`. `scenario` is rejected when `source="observations"`, and `assessment_mode="historical"` is rejected when `source="demo"`. The `demo` source is restricted to a city-level Meerut area, requires the configured provider to identify its data as both illustrative and city-level, and always returns an assessment marked `data_class: "illustrative"`. The server does not accept a client-supplied score. Observation assessments with no usable inputs persist and return `data_class: "unavailable"`.
 
-Stored assessments select the latest observation per configured indicator from
-active datasets with approved sources, excluding illustrative datasets. The
-selected temperature and humidity periods must have identical start and end
-dates; otherwise the run is `INSUFFICIENT_DATA`, with the period mismatch
-persisted in its warnings. Observations older than `MAX_OBSERVATION_AGE_DAYS`
-(default 7 days, measured from `period_end` to the current local date), future
-periods, and incomplete periods do not contribute. Historical records can be
-assessed by configuring an appropriate maximum age, but results remain tied to
-their actual historical period.
+Stored assessments select the latest active observation per configured indicator ordered by `-period_end` within the mode's age limit, excluding illustrative datasets (arbitrary target-date lookup is not implemented). The selected temperature and humidity periods must have identical start and end dates; otherwise the run is `INSUFFICIENT_DATA`, with the period mismatch persisted in its warnings. Observations older than `MAX_OBSERVATION_AGE_DAYS` (default 7 days in `current` mode, or `HISTORICAL_OBSERVATION_MAX_AGE_DAYS`, default 365 days, in `historical` mode, measured from `period_end` to the current local date), future periods, and incomplete periods do not contribute. Historical records assessed with `assessment_mode="historical"` remain tied to their actual historical period.
 
-Assessment creation supports an optional `Idempotency-Key` header. Keys are scoped to the authenticated user, compared case-insensitively, and must contain 1-128 URL-safe characters (`A-Z`, `a-z`, `0-9`, `.`, `_`, `~`, `:`, or `-`). The server fingerprints the validated request fields (`area_id` and `source`, including the default). A retry with the same key and payload returns the original assessment with `200` and `Idempotency-Replayed: true`; reusing the key with a different validated payload returns `409`. Run creation and key recording are atomic, and concurrent requests with the same user/key cannot create duplicate runs. Requests without the header retain the existing behavior and create a new run each time.
+Assessment creation supports an optional `Idempotency-Key` header. Keys are scoped to the authenticated user, compared case-insensitively, and must contain 1-128 URL-safe characters (`A-Z`, `a-z`, `0-9`, `.`, `_`, `~`, `:`, or `-`). The server fingerprints the validated request fields (`area_id`, `source`, `assessment_mode`, and optional `scenario`, including defaults). A retry with the same key and payload returns the original assessment with `200` and `Idempotency-Replayed: true`; reusing the key with a different validated payload returns `409`. Run creation and key recording are atomic, and concurrent requests with the same user/key cannot create duplicate runs. Requests without the header retain the existing behavior and create a new run each time.
 
 The response is the persisted assessment representation:
 ```json
@@ -402,11 +469,70 @@ Returns an assessment, its indicator breakdown, and recommendations.
 
 ### `GET /api/v1/areas/{area_id}/assessments/`
 
-Returns assessment history for one area using the same page-number pagination (default 20, maximum 100).
+Returns assessment history for one active-city area using the same page-number pagination (default 20, maximum 100). Returns `404` (`AREA_NOT_FOUND`) if the area does not exist or its city is inactive.
 
 ### `GET /api/v1/areas/{area_id}/assessment/`
 
-Returns the latest assessment for one area; returns `404` when the area or assessment does not exist.
+Returns the latest assessment for one active-city area; returns `404` when the area does not exist, its city is inactive, or no assessment exists for the user.
+
+### `GET /api/v1/areas/{area_id}/export/`
+
+Exports a summary for one area in CSV or HTML format. Authentication is
+required; any authenticated user may export an area summary. This is separate
+from the assessment-run export below and does not include or calculate a heat
+risk score.
+
+Query parameter `format`:
+- `csv` (default): downloadable `text/csv` file.
+- `html`: downloadable, printable `text/html` file.
+
+The summary identifies the area and city, readiness and same-city ready/total
+area context, required-indicator availability, observation freshness, missing,
+invalid and stale indicators, data classification, generated time, readiness
+reasons, and available observation provenance (period, quality, unit, dataset,
+source, owner, approval, retrieval time, and spatial resolution). Raw
+observation values are not exported. Illustrative records are explicitly
+labelled and never presented as observed or used to establish readiness.
+Readiness is not a heat-risk score; no risk score or category is inferred when
+an assessment is absent.
+
+Examples:
+```http
+GET /api/v1/areas/1/export/
+GET /api/v1/areas/1/export/?format=html
+```
+
+Browser clients must send the authenticated session cookie (`credentials:
+"include"` for cross-origin requests); this read-only `GET` does not require a
+CSRF header.
+CSV responses use a `Content-Disposition` filename such as
+`heatshield-area-1-summary.csv`; HTML responses use
+`heatshield-area-1-summary.html`. An unauthenticated request returns `401`.
+An area that does not exist or belongs to an inactive city returns `404`
+(`AREA_NOT_FOUND`). An unsupported format returns `400`
+(`INVALID_EXPORT_FORMAT`).
+
+CSV response excerpt:
+```http
+HTTP/1.1 200 OK
+Content-Type: text/csv; charset=utf-8
+Content-Disposition: attachment; filename="heatshield-area-1-summary.csv"
+```
+```csv
+# HeatShield AI — Area Summary
+Area ID,1
+Area,[area name]
+City,[city name and region]
+Assessment Readiness,[READY or NOT_READY]
+...
+# Required Indicator Availability
+Indicator Code,Available for Readiness
+AIR_TEMPERATURE,[Available or Missing or unusable]
+RELATIVE_HUMIDITY,[Available or Missing or unusable]
+```
+Bracketed values are placeholders, not observations. HTML uses
+`Content-Type: text/html; charset=utf-8`, the analogous `.html` attachment
+name, and a printable report headed “HeatShield AI Area Summary.”
 
 ### `GET /api/v1/assessments/{assessment_id}/recommendations/`
 
@@ -419,14 +545,27 @@ Compares multiple configured areas by ID. Accepts comma-separated `area_ids` or 
 ### `GET /api/v1/assessments/{assessment_id}/export/`
 
 Exports an assessment report in CSV or printable HTML format. Requires authentication and user ownership of the assessment. Query parameter `format`:
-- `csv` (default): returns a downloadable CSV file (`text/csv`) with assessment metadata, indicator breakdown, recommendations, and limitations.
-- `html` (or `pdf`): returns a printable HTML report (`text/html`) with print styling (`@media print`) suitable for browser PDF export.
+- `csv` (default): returns a downloadable CSV file (`text/csv`) with assessment metadata (`Data Class`), indicator breakdown & provenance (`Explanation`), recommendations, disclaimers, and spreadsheet formula neutralization.
+- `html` (or `pdf`): returns a printable HTML report (`text/html`) with `Data Class`, an illustrative banner when `data_class="illustrative"`, indicator provenance & explanation, HTML escaping, disclaimers, and print styling (`@media print`) suitable for browser PDF export.
 
 ### `GET /api/v1/assessments/recommendation-rules/`
 
 Returns active recommendation rules. The repeatable backend setup command
 `python manage.py setup_recommendation_rules` creates the demonstration rule set
 without changing rules already present.
+
+### Staff/Superuser Admin Data Management Endpoints
+
+The following endpoints require an authenticated session with `is_staff=True` or
+`is_superuser=True` (anonymous requests receive `401`; non-staff students
+receive `403`). Delete is not exposed (`405`):
+
+- `GET /api/v1/admin/areas/` — paginated list of all configured areas for observation entry.
+- `GET, POST /api/v1/admin/data-sources/` and `GET, PUT, PATCH /api/v1/admin/data-sources/{id}/`
+- `GET, POST /api/v1/admin/datasets/` and `GET, PUT, PATCH /api/v1/admin/datasets/{id}/` (active datasets require an `APPROVED` source)
+- `GET, POST /api/v1/admin/observations/` and `GET, PUT, PATCH /api/v1/admin/observations/{id}/` (validates supported indicator/unit pairs, active approved datasets, city/ward spatial resolution, and natural key uniqueness)
+
+Invalid integer filter query parameters (`source_id`, `area_id`, `dataset_id`) and invalid ISO date filters (`period_start`, `period_end`) on inventory endpoints return `400` (`INVALID_QUERY_PARAMETER`).
 
 ## 3. Error response shape
 
@@ -456,7 +595,7 @@ Expected statuses:
 - City and area listing endpoints above are implemented and public read-only APIs.
 - Data inventory list endpoints are implemented, read-only and require an
   authenticated session.
-- `area_id` must exist.
+- `area_id` must exist and belong to a city with `status="ACTIVE"` (inactive-city areas return `404 AREA_NOT_FOUND` on creation, history, and latest-assessment endpoints).
 - Demo assessment requires a city-level Meerut area.
 - Do not accept client-submitted scores as authoritative.
 - The backend calculates or retrieves scores from validated server-side inputs.
@@ -478,8 +617,9 @@ Expected statuses:
   `SameSite`, and trusted proxy behavior for the deployment.
 - Login and registration throttles use the Django cache. A shared cache is
   required for consistent limits across multiple workers.
-- Assessment creation requires authentication; assessment reads are available without authentication.
-- The assessment model has no owner/user relationship, so assessment history and detail are intentionally public in the current MVP. It must not be used to store or expose sensitive individual data.
+- Assessment creation, history, detail, recommendation reads, assessment-run exports, and area-summary exports require authentication (`SessionAuthentication` or `BasicAuthentication`).
+- `AssessmentRun` stores an optional `user` foreign key (`owner`). Non-staff authenticated users can read and export only their own assessments (`404` for other users' IDs); staff/superusers can read all runs.
+- `GET /api/v1/areas/compare/` is publicly readable for area metadata and readiness (`AllowAny`), and uses `SessionAuthentication`/`BasicAuthentication` when credentials are provided so authenticated users receive their own latest assessments and relative vulnerability ranking (anonymous callers receive `latest_assessment: null` and an empty ranking).
 - City, area, health and weather-provider read endpoints are public.
 - Data source, dataset and indicator-observation inventory endpoints require
   an authenticated session and expose only explicitly selected metadata.

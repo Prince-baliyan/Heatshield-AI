@@ -13,15 +13,16 @@
 | TypeScript configuration | Strict project references | Separate application and Vite configurations; strict checks enabled | Verified |
 | Styling | Tailwind CSS 4.3.5 | Responsive UI styling | Installed |
 | Tailwind integration | @tailwindcss/vite 4.3.5 | Vite integration | Installed |
-| Routing | React Router | Page navigation | Deferred; not installed |
-| HTTP client | Native Fetch API | Backend API calls | Selected; no additional dependency |
-| Mapping | Leaflet + React-Leaflet | Geographic map rendering | Planned; not installed |
+| Routing | Custom pathname routing (`App.tsx`) | Multi-page view routing (`React Router` deferred) | Implemented |
+| HTTP client | Native Fetch API | Backend API calls (`src/services/api.ts`) | Verified |
+| Mapping | OpenStreetMap embed `<iframe>` + CSS Grid Radar | Representative point display (`Leaflet` deferred) | Implemented (point markers only) |
 | Backend language | Python 3.12.3 | Server-side development | Verified |
-| Backend framework | Django 5.2.19 | Application server | Verified |
+| Backend framework | Django 5.2.19 | Application server (`config/settings.py`) | Verified |
 | API framework | Django REST Framework 3.16.1 | REST API | Verified |
 | Database | MySQL Server 8.0.46 | Persistent data storage | Verified; connection successful |
 | Database driver | mysqlclient 2.3.2 | Django-MySQL connectivity | Verified |
 | Environment configuration | python-dotenv 1.2.4 | Load backend environment variables | Installed |
+| HTTP requests | requests >=2.32,<3 | Declared in `requirements.txt` (importer currently uses stdlib `urllib.request`) | Installed |
 | CORS | django-cors-headers 4.9.0 | Cross-origin development support | Installed |
 | Data processing | Pandas + NumPy | Data cleaning and transformations | Deferred |
 | Machine learning | scikit-learn | Evaluated ML use cases only | Optional; not installed |
@@ -140,21 +141,22 @@ The initial scoring engine should use ordinary, tested Python code rather than i
 
 ## 8. Verification status
 
-Verified:
-- Django system checks pass.
-- Django connects successfully to MySQL.
-- Backend health endpoint reports database status as OK.
-- Frontend TypeScript project-reference configuration is valid.
-- Frontend production build passes, including TypeScript compilation.
-- Frontend dependencies install successfully and `npm ls --depth=0` reports no missing direct dependencies.
+Implemented and verified in development:
+- Django system checks (`manage.py check`) and migration consistency (`makemigrations --check --dry-run`) pass.
+- Django connects successfully to MySQL 8.0 (`heatshield_ai`).
+- City, area, data source, dataset, indicator observation, assessment run, indicator snapshot, recommendation rule, and idempotency models and migrations are implemented and applied.
+- Session/CSRF authentication, user-scoped assessment APIs, CSV and printable HTML report exports (with `data_class`, provenance, HTML escaping, and CSV formula neutralization), area comparison, readiness diagnostics, and staff-only admin CRUD APIs are implemented.
+- Deterministic scoring engine (`direct`/`inverse` direction, `ROUND_HALF_UP`, 100% coverage gate) and Open-Meteo archive importer are implemented and tested via `manage.py test -v 2` (**220** passing backend tests on Django's isolated `test_heatshield_ai` database, including the Part 7 HTML export data-class and provenance test).
+- Frontend TypeScript compilation (`npm run typecheck`), Vite production build (`npm run build`), and **11** Node/`esbuild` tests (`npm test`, using `renderToStaticMarkup`, exported logic helpers, and mocked `fetch` calls) pass.
+- Chrome DevTools Protocol (CDP) real-browser E2E suites passed in Parts 5 and 6 against the isolated `heatshield_ai_e2e` database (`tests/e2e/run_browser_test.js` 7-step workflow and `tests/e2e/run_extended_browser_test.js` 6-scenario workflow; executed prior to Part 7's minimal HTML export template/context addition).
+- `STATIC_ROOT` (`backend/staticfiles`) is configured in `settings.py` and verified with `collectstatic --noinput --dry-run`.
 
-Not yet implemented or verified:
-- City, area, and assessment business models and migrations.
-- Map integration.
-- City and area API endpoints.
-- Assessment/scoring service.
-- Verified external heat and geographic datasets.
-- Production deployment configuration.
+Deferred or not yet verified in production:
+- Production deployment execution (`DJANGO_DEBUG=False`, HTTPS reverse proxy, shared Redis cache for multi-worker throttling, static file serving).
+- Leaflet / React-Leaflet interactive polygon map (deferred; no ward boundaries/polygons exist).
+- Pandas, NumPy, and scikit-learn ML pipeline (deferred until labelled outcome data and validation exist).
+- Exact backend dependency lockfile (`requirements.txt` uses version ranges).
+- Mounted-DOM React component unit tests (Vitest/RTL/`jsdom`; current browser interactivity is verified instead by Chrome CDP E2E).
 
 ## 9. Deferred decisions
 

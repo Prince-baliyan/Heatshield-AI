@@ -56,7 +56,15 @@ kill $CHROME_PID 2>/dev/null || true
 exit $STATUS
 ```
 
+## Dedicated Test Environment Warning
+Do **not** execute `run_browser_test.js` against a shared or production database with active user data, because it signs in, creates new `AssessmentRun` records, and exercises export endpoints. Use a dedicated local test database (e.g., `DATABASE_NAME=heatshield_ai_e2e` migrated cleanly and seeded with `setup_demo_city`, `set_area_representative_point`, `setup_recommendation_rules`, and `audituser1`/`audituser2`) when running full final E2E verification.
+
 ## Environment Variables
 - `FRONTEND_URL`: Custom frontend URL (default: `http://localhost:5173`)
 - `CDP_URL`: Custom Chrome remote debugging URL (default: `http://127.0.0.1:9222`)
 - `AUDIT_PASSWORD`: Test account password (default: `HeatShield-Audit-2026!`)
+
+## Extended Browser E2E Suite (`run_extended_browser_test.js`)
+Companion scripts for extended coverage against `heatshield_ai_e2e` only:
+- `part6_fixtures.py` (`preflight`, `setup`, `cleanup`): Verifies `SELECT DATABASE() == 'heatshield_ai_e2e'`, provisions isolated E2E users (`p6_student_a`, `p6_student_b`, `p6_admin`) and synthetic `DataSource`/`Dataset`/`IndicatorObservation` fixtures, and safely removes only synthetic Part 6 fixtures created for that run tag.
+- `run_extended_browser_test.js`: Exercises scored demo assessments, populated historical assessments, student registration + duplicate validation + student admin denial, admin auth/authorization, supported React UI + Django Admin CRUD workflows, and cross-user `404` isolation. Supports `FRONTEND_URL`, `BACKEND_URL`, `CDP_URL`, `P6_RUN_TAG`, `P6_OBS_DATE`, and `P6_TEST_PASSWORD`.

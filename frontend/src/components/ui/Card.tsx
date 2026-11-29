@@ -7,15 +7,15 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 export function Card({
   children,
-  glass = true,
+  glass = false,
   className = "",
   ...props
 }: CardProps) {
   return (
     <div
       className={[
-        "rounded-2xl",
-        glass ? "hs-glass" : "hs-card",
+        "hs-card rounded-xl border border-border-subtle bg-card-bg shadow-[0_4px_20px_-2px_rgba(23,32,51,0.04)]",
+        glass ? "hs-card-glass" : "",
         className,
       ].join(" ")}
       {...props}

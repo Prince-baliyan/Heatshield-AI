@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HeatShield AI Area Summary — {{ area.area_name }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #1e293b; background: #fff; margin: 0 auto; max-width: 1000px; padding: 2rem; }
+    h1, h2 { color: #0f172a; }
+    h1 { border-bottom: 2px solid #0284c7; padding-bottom: 1rem; }
+    .meta, .notice { border: 1px solid #cbd5e1; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+    .notice { background: #fff7ed; border-color: #fed7aa; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0 2rem; font-size: .9rem; }
+    th, td { border: 1px solid #cbd5e1; padding: .5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    th { background: #f1f5f9; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <h1>HeatShield AI Area Summary</h1>
+  <section class="meta">
+    <p><strong>Area:</strong> {{ area.area_name }} (ID {{ area.pk }})</p>
+    <p><strong>City:</strong> {{ area.city.name }}, {{ area.city.state_name }} ({{ area.city.country_code }})</p>
+    <p><strong>Coordinates:</strong> {{ coordinates_text }}</p>
+    <p><strong>Area type:</strong> {{ area.area_type|default:"Unspecified" }}</p>
+    <p><strong>Assessment readiness:</strong> {{ readiness.readiness_status }}</p>
+    <p><strong>Ready areas in city:</strong> {{ ready_area_count }} / {{ total_area_count }}</p>
+    <p><strong>Latest observation period:</strong> {{ latest_period_text }}</p>
+    <p><strong>Observation freshness:</strong> {{ readiness.freshness_status }}
+      {% if readiness.observation_age_days != None %}({{ readiness.observation_age_days }} days){% endif %}
+    </p>
+    <p><strong>Available required indicators:</strong> {{ readiness.available_indicators|join:", "|default:"None" }}</p>
+    <p><strong>Missing required indicators:</strong> {{ readiness.missing_indicators|join:", "|default:"None" }}</p>
+    <p><strong>Data classification:</strong> {{ data_classes|join:", " }}</p>
+    <p><strong>Generated (UTC):</strong> {{ generated_at }}</p>
+  </section>
+
+  <h2>Required Indicator Availability</h2>
+  <table>
+    <thead><tr><th>Indicator</th><th>Available for readiness</th><th>Missing</th></tr></thead>
+    <tbody>
+      {% for code in required_indicators %}
+      <tr>
+        <td>{{ code }}</td>
+        <td>{% if code in readiness.available_indicators %}Available{% else %}Missing or unusable{% endif %}</td>
+        <td>{% if code in readiness.missing_indicators %}Yes{% else %}No{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Observation Provenance</h2>
+  {% if observations %}
+  <table>
+    <thead>
+      <tr>
+        <th>Indicator</th><th>Period</th><th>Status</th><th>Quality</th><th>Unit</th>
+        <th>Dataset / class</th><th>Source / owner</th><th>Source approval</th>
+        <th>Dataset active</th><th>Retrieved</th><th>Resolution</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in observations %}
+      <tr>
+        <td>{{ row.indicator_code }}</td>
+        <td>{{ row.period_start }} – {{ row.period_end }}</td>
+        <td>{{ row.availability_status }}</td>
+        <td>{{ row.quality_status }}</td>
+        <td>{{ row.raw_unit }}</td>
+        <td>{{ row.dataset_name }} / {{ row.data_class }}</td>
+        <td>{{ row.source_name }} / {{ row.source_owner }}</td>
+        <td>{{ row.source_approval_status }}</td>
+        <td>{{ row.dataset_active|yesno:"Yes,No" }}</td>
+        <td>{{ row.dataset_retrieved_at }}</td>
+        <td>{{ row.spatial_resolution }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No required-indicator observations are recorded for this area.</p>
+  {% endif %}
+
+  <h2>Readiness Reasons</h2>
+  {% if readiness.readiness_reasons %}
+  <ul>{% for reason in readiness.readiness_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+  {% else %}
+  <p>No readiness blockers were reported.</p>
+  {% endif %}
+
+  <aside class="notice">
+    <strong>Limitations:</strong>
+    Assessment readiness is not a heat-risk score. This report does not include or infer a
+    score or risk category; an assessment run must be requested separately. Illustrative
+    datasets are labelled and excluded from readiness, and are not observed weather.
+    Readiness depends on fresh, valid, approved, active observed/derived records with
+    aligned periods and configured provisional bounds. No area geometry is inferred.
+  </aside>
+</body>
+</html>

@@ -1,23 +1,46 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import json
+import os
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from django.urls import reverse
 from django.utils import timezone
 from unittest.mock import patch, MagicMock
 
 from apps.cities.models import Area, City
+from apps.indicators.models import WeatherForecast
 from apps.indicators.models import IndicatorObservation
-from .models import DataSource, Dataset
+from .models import DataIngestionRun, DataSource, Dataset
 from .providers.factory import get_weather_provider
 
 
+@override_settings(DEMO_MODE_ENABLED=True)
 class DatasetModelTests(SimpleTestCase):
+    @override_settings(DEMO_MODE_ENABLED=False)
+    def test_demo_provider_is_disabled_by_default_for_normal_workflows(self):
+        with self.assertRaisesRegex(ValueError, "demo mode is disabled"):
+            get_weather_provider("demo")
+
+    @override_settings(
+        DEMO_MODE_ENABLED=True,
+        HEATSHIELD_ENVIRONMENT="production",
+    )
+    def test_demo_provider_is_blocked_in_production_even_when_flag_is_enabled(self):
+        with self.assertRaisesRegex(ValueError, "disabled outside"):
+            get_weather_provider("demo")
+
+    @override_settings(
+        HEATSHIELD_ENVIRONMENT="production",
+    )
+    def test_free_open_meteo_endpoint_is_blocked_in_production(self):
+        with self.assertRaisesRegex(ValueError, "non-commercial Open-Meteo"):
+            get_weather_provider("open_meteo")
+
     def test_demo_scenarios_return_their_curated_synthetic_values(self):
         expected = {
             "hot_dry": (42.0, 25.0, 0.0),
@@ -45,6 +68,14 @@ class DatasetModelTests(SimpleTestCase):
                     values,
                 )
                 self.assertIn("Synthetic Demonstration", response["source"])
+                if scenario_id == "hot_dry":
+                    self.assertEqual(
+                        response["scoring_eligibility"],
+                        "out_of_bounds_insufficient_data",
+                    )
+                    self.assertIn("25.0%", response["scoring_note"])
+                else:
+                    self.assertEqual(response["scoring_eligibility"], "eligible")
 
     def test_demo_provider_rejects_unknown_scenario(self):
         with self.assertRaisesRegex(ValueError, "Unsupported illustrative"):
@@ -142,7 +173,64 @@ class DatasetModelTests(SimpleTestCase):
             "illustrative_24h_sample",
         )
 
+    def test_active_dataset_with_approved_source_is_valid(self):
+        source = DataSource(
+            source_name="Approved source",
+            owner_name="Owner",
+            approval_status="APPROVED",
+        )
+        dataset = Dataset(
+            source=source,
+            dataset_name="Active approved dataset",
+            data_class="observed",
+            spatial_resolution="city",
+            retrieved_at=timezone.now(),
+            is_active=True,
+        )
+        dataset.clean()
 
+    def test_active_dataset_with_pending_or_rejected_source_is_rejected(self):
+        for approval_status in ("PENDING", "REJECTED"):
+            with self.subTest(approval_status=approval_status):
+                source = DataSource(
+                    source_name=f"{approval_status} source",
+                    owner_name="Owner",
+                    approval_status=approval_status,
+                )
+                dataset = Dataset(
+                    source=source,
+                    dataset_name=f"Active {approval_status} dataset",
+                    data_class="observed",
+                    spatial_resolution="city",
+                    retrieved_at=timezone.now(),
+                    is_active=True,
+                )
+                with self.assertRaises(ValidationError) as clean_err:
+                    dataset.clean()
+                self.assertIn("source", clean_err.exception.message_dict)
+                with self.assertRaises(ValidationError) as save_err:
+                    dataset.save()
+                self.assertIn("source", save_err.exception.message_dict)
+
+    def test_inactive_dataset_with_pending_source_is_allowed(self):
+        source = DataSource(
+            source_name="Pending source",
+            owner_name="Owner",
+            approval_status="PENDING",
+        )
+        dataset = Dataset(
+            source=source,
+            dataset_name="Inactive pending dataset",
+            data_class="observed",
+            spatial_resolution="city",
+            retrieved_at=timezone.now(),
+            is_active=False,
+        )
+        dataset.clean()
+
+
+@override_settings(DEMO_MODE_ENABLED=True)
+@patch.dict(os.environ, {"WEATHER_DATA_PROVIDER": "demo"})
 class WeatherDataAPITests(SimpleTestCase):
     def test_weather_endpoint_accepts_validated_demo_scenario(self):
         response = APIClient().get(
@@ -160,12 +248,23 @@ class WeatherDataAPITests(SimpleTestCase):
             [39.0, 80.0, 2.0],
         )
 
+    def test_weather_endpoint_rejects_blank_location_with_structured_error(self):
+        response = APIClient().get(
+            reverse("weather-data"),
+            {"location": "   "},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"]["code"], "INVALID_WEATHER_REQUEST")
+        self.assertIn("Location is required", response.data["error"]["message"])
+
     def test_weather_endpoint_rejects_unknown_demo_scenario(self):
         response = APIClient().get(
             reverse("weather-data"),
             {"location": "Meerut", "scenario": "unknown"},
         )
         self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"]["code"], "INVALID_WEATHER_REQUEST")
+        self.assertIn("Unsupported", response.data["error"]["message"])
 
     def test_unimplemented_imd_provider_returns_400(self):
         client = APIClient()
@@ -182,7 +281,298 @@ class WeatherDataAPITests(SimpleTestCase):
             )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("not implemented", response.data["error"])
+        self.assertEqual(
+            response.data["error"]["code"],
+            "WEATHER_PROVIDER_UNAVAILABLE",
+        )
+        self.assertIn("not implemented", response.data["error"]["message"])
+
+    def test_weather_endpoint_handles_import_error_without_exposing_internals(self):
+        with patch(
+            "apps.datasets.views.get_weather_provider",
+            side_effect=ImportError("internal secret module path"),
+        ):
+            response = APIClient().get(
+                reverse("weather-data"),
+                {"location": "Meerut"},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.data["error"]["code"],
+            "WEATHER_PROVIDER_UNAVAILABLE",
+        )
+        self.assertNotIn("internal secret", response.data["error"]["message"])
+
+
+class PersistedWeatherAndForecastRiskTests(TestCase):
+    def setUp(self):
+        self.city = City.objects.create(
+            name="Meerut",
+            state_name="Uttar Pradesh",
+            country_code="IN",
+            status="ACTIVE",
+        )
+        self.area = Area.objects.create(
+            city=self.city,
+            area_name="Meerut City",
+            area_type="city",
+            latitude="28.996330",
+            longitude="77.706192",
+        )
+        self.source = DataSource.objects.create(
+            source_name="Open-Meteo Weather API",
+            owner_name="Open-Meteo",
+            official_url="https://open-meteo.com",
+            licence_terms="CC BY 4.0",
+            approval_status="APPROVED",
+        )
+
+    @override_settings(
+        HEATSHIELD_ENVIRONMENT="development",
+        DATA_REFRESH_MINUTES=60,
+    )
+    def test_weather_endpoint_returns_persisted_forecast_without_refreshing_recent_data(self):
+        now = timezone.now()
+        run = DataIngestionRun.objects.create(
+            source=self.source,
+            area=self.area,
+            operation="forecast",
+            status="SUCCEEDED",
+            started_at=now - timedelta(minutes=5),
+            completed_at=now,
+        )
+        for indicator_code, value, unit in (
+            ("AIR_TEMPERATURE", "34.5", "degree_celsius"),
+            ("RELATIVE_HUMIDITY", "58.0", "percent"),
+        ):
+            WeatherForecast.objects.create(
+                area=self.area,
+                source=self.source,
+                ingestion_run=run,
+                indicator_code=indicator_code,
+                value=value,
+                unit=unit,
+                valid_at=now + timedelta(hours=24),
+                retrieved_at=now,
+                source_record_id=f"{indicator_code}:fixture",
+                spatial_resolution="Provider grid point",
+                quality_status="VALID",
+            )
+
+        with patch(
+            "apps.datasets.views.import_open_meteo_forecast"
+        ) as refresh:
+            response = APIClient().get(
+                reverse("weather-data"),
+                {"location": "Meerut", "provider": "open_meteo"},
+            )
+
+        refresh.assert_not_called()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["classification"], "forecast")
+        self.assertEqual(response.data["source"], "Open-Meteo Weather API")
+        self.assertIsNotNone(response.data["retrieved_at"])
+        self.assertEqual(len(response.data["observations"]), 2)
+        self.assertEqual(response.data["missing_data"]["count"], 0)
+
+    def test_forecast_risk_returns_honest_horizons_and_no_ml_claim(self):
+        now = timezone.now()
+        for indicator_code, value, unit in (
+            ("AIR_TEMPERATURE", "41.0", "degree_celsius"),
+            ("RELATIVE_HUMIDITY", "72.0", "percent"),
+        ):
+            WeatherForecast.objects.create(
+                area=self.area,
+                source=self.source,
+                indicator_code=indicator_code,
+                value=value,
+                unit=unit,
+                valid_at=now + timedelta(hours=24),
+                retrieved_at=now,
+                source_record_id=f"{indicator_code}:fixture",
+                spatial_resolution="Provider grid point",
+                quality_status="VALID",
+            )
+
+        response = APIClient().get(
+            reverse("forecast-risk", kwargs={"area_id": self.area.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["not_ai_accuracy"])
+        self.assertTrue(response.data["not_ml_model"])
+        horizons = {item["horizon_hours"]: item for item in response.data["horizons"]}
+        self.assertEqual(horizons[24]["risk_zone"], "RED")
+        self.assertIn("Maximum temperature", horizons[24]["risk_factors"][0])
+        self.assertTrue(response.data["district_boundaries_available"])
+        self.assertIn("Not statistically justified", horizons[24]["prediction_confidence"]["statement"])
+        self.assertIsNone(horizons[24]["prediction_confidence"]["percent"])
+
+    def test_forecast_risk_auto_refreshes_when_empty_and_preserves_completeness_by_horizon(self):
+        now = timezone.now()
+        run = DataIngestionRun.objects.create(
+            source=self.source,
+            area=self.area,
+            operation="forecast",
+            status="SUCCEEDED",
+            started_at=now - timedelta(minutes=1),
+            completed_at=now,
+        )
+        # Seed 24 hourly pairs (48 rows) only in the 0-24h window -> 24h=100%, 48h=50%, 72h=33%
+        for h in range(1, 25):
+            for code, val, unit in (
+                ("AIR_TEMPERATURE", "34.0", "degree_celsius"),
+                ("RELATIVE_HUMIDITY", "60.0", "percent"),
+            ):
+                WeatherForecast.objects.create(
+                    area=self.area,
+                    source=self.source,
+                    ingestion_run=run,
+                    indicator_code=code,
+                    value=val,
+                    unit=unit,
+                    valid_at=now + timedelta(hours=h),
+                    retrieved_at=now,
+                    source_record_id=f"{code}:h{h}",
+                    spatial_resolution="Provider grid point",
+                    quality_status="VALID",
+                )
+
+        response = APIClient().get(reverse("forecast-risk-default"))
+        self.assertEqual(response.status_code, 200)
+        horizons = {item["horizon_hours"]: item for item in response.data["horizons"]}
+        self.assertEqual(horizons[24]["data_completeness_percent"], 100)
+        self.assertEqual(horizons[48]["data_completeness_percent"], 50)
+        self.assertEqual(horizons[72]["data_completeness_percent"], 33)
+
+    def test_forecast_risk_reports_exact_missing_data_reason_when_no_records_exist(self):
+        with patch("apps.datasets.views.ensure_area_forecast_fresh", return_value=None):
+            response = APIClient().get(
+                reverse("forecast-risk", kwargs={"area_id": self.area.pk})
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["missing_data"])
+        self.assertIn("No persisted forecast records exist", response.data["missing_data_reason"])
+
+    def test_district_risk_returns_grey_unavailable_state(self):
+        response = APIClient().get(reverse("district-risk"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["district_boundaries_available"])
+        self.assertEqual(response.data["district_boundary_count"], 75)
+        self.assertEqual(len(response.data["geojson"]["features"]), 75)
+        self.assertTrue(all(district["risk_zone"] == "GREY" for district in response.data["districts"]))
+        self.assertIn("Grey", response.data["zones"]["grey"])
+        self.assertIn("fabricated", response.data["limitations"][2])
+
+    def test_district_risk_uses_sufficient_spatial_grid_forecasts_and_keeps_insufficient_grey(self):
+        from apps.indicators.models import DistrictWeatherForecast
+
+        now = timezone.now()
+        # Meerut shapeID in india_up_adm2.geojson
+        meerut_id = "76128533B61760400952464"
+        moradabad_id = "76128533B51849218363622"
+        for code, val, unit in (
+            ("AIR_TEMPERATURE", "34.5", "degree_celsius"),
+            ("RELATIVE_HUMIDITY", "40.0", "percent"),
+        ):
+            DistrictWeatherForecast.objects.create(
+                district_id=meerut_id,
+                district_name="Meerut",
+                source=self.source,
+                indicator_code=code,
+                value=val,
+                unit=unit,
+                valid_at=now + timedelta(hours=6),
+                retrieved_at=now,
+                sample_point_count=5,
+                valid_sample_count=5,
+                spatial_method="interior_grid_mean_5pt",
+                source_record_id=f"{meerut_id}:{code}:1",
+                quality_status="VALID",
+            )
+        # Moradabad has < 3 valid samples -> must stay GREY
+        DistrictWeatherForecast.objects.create(
+            district_id=moradabad_id,
+            district_name="Moradabad",
+            source=self.source,
+            indicator_code="AIR_TEMPERATURE",
+            value=None,
+            unit="degree_celsius",
+            valid_at=now + timedelta(hours=6),
+            retrieved_at=now,
+            sample_point_count=5,
+            valid_sample_count=2,
+            spatial_method="interior_grid_mean_5pt",
+            source_record_id=f"{moradabad_id}:AIR_TEMPERATURE:1",
+            quality_status="MISSING",
+        )
+
+        response = APIClient().get(reverse("district-risk"))
+        self.assertEqual(response.status_code, 200)
+        by_name = {d["district_name"]: d for d in response.data["districts"]}
+        self.assertEqual(by_name["Meerut"]["risk_zone"], "YELLOW")
+        self.assertEqual(by_name["Meerut"]["risk_category"], "Moderate")
+        self.assertEqual(by_name["Meerut"]["data_status"], "AVAILABLE")
+        self.assertEqual(by_name["Meerut"]["valid_sample_count"], 5)
+        self.assertEqual(by_name["Moradabad"]["risk_zone"], "GREY")
+        self.assertEqual(by_name["Moradabad"]["data_status"], "UNAVAILABLE")
+
+    def test_district_risk_pairs_coincident_hours_and_distinguishes_categories(self):
+        from apps.indicators.models import DistrictWeatherForecast
+
+        now = timezone.now()
+        # Saharanpur: cool 12C / 96% pre-dawn AND 24C / 48% afternoon -> must be GREEN (Low), NOT YELLOW
+        saharanpur_id = "76128533B33437990510331"
+        # Agra: 41.0C / 45% at 6h -> ORANGE (High)
+        agra_id = "76128533B26296891809198"
+        # Jhansi: 45.5C / 50% at 36h (only visible in 48h/72h horizons) -> RED (Extreme)
+        jhansi_id = "76128533B66072086060089"
+
+        rows = [
+            (saharanpur_id, "Saharanpur", 2, "AIR_TEMPERATURE", "12.0", "degree_celsius"),
+            (saharanpur_id, "Saharanpur", 2, "RELATIVE_HUMIDITY", "96.0", "percent"),
+            (saharanpur_id, "Saharanpur", 10, "AIR_TEMPERATURE", "24.0", "degree_celsius"),
+            (saharanpur_id, "Saharanpur", 10, "RELATIVE_HUMIDITY", "48.0", "percent"),
+            (agra_id, "Agra", 6, "AIR_TEMPERATURE", "40.5", "degree_celsius"),
+            (agra_id, "Agra", 6, "RELATIVE_HUMIDITY", "30.0", "percent"),
+            (jhansi_id, "Jhansi", 36, "AIR_TEMPERATURE", "45.5", "degree_celsius"),
+            (jhansi_id, "Jhansi", 36, "RELATIVE_HUMIDITY", "50.0", "percent"),
+        ]
+        for d_id, d_name, hrs, code, val, unit in rows:
+            DistrictWeatherForecast.objects.create(
+                district_id=d_id,
+                district_name=d_name,
+                source=self.source,
+                indicator_code=code,
+                value=val,
+                unit=unit,
+                valid_at=now + timedelta(hours=hrs),
+                retrieved_at=now,
+                sample_point_count=5,
+                valid_sample_count=5,
+                spatial_method="interior_grid_mean_5pt",
+                source_record_id=f"{d_id}:{code}:{hrs}",
+                quality_status="VALID",
+            )
+
+        res24 = APIClient().get(reverse("district-risk"), {"horizon": "24"})
+        self.assertEqual(res24.status_code, 200)
+        by24 = {d["district_name"]: d for d in res24.data["districts"]}
+        self.assertEqual(by24["Saharanpur"]["risk_zone"], "GREEN")
+        self.assertEqual(by24["Saharanpur"]["risk_category"], "Low")
+        self.assertEqual(by24["Saharanpur"]["temperature"], 24.0)
+        self.assertEqual(by24["Saharanpur"]["relative_humidity"], 48.0)
+        self.assertEqual(by24["Agra"]["risk_zone"], "ORANGE")
+        self.assertEqual(by24["Agra"]["risk_category"], "High")
+        self.assertIsNotNone(by24["Agra"]["risk_score"])
+        self.assertEqual(by24["Jhansi"]["risk_zone"], "GREY")
+
+        res48 = APIClient().get(reverse("district-risk"), {"horizon": "48"})
+        self.assertEqual(res48.status_code, 200)
+        by48 = {d["district_name"]: d for d in res48.data["districts"]}
+        self.assertEqual(by48["Jhansi"]["risk_zone"], "RED")
+        self.assertEqual(by48["Jhansi"]["risk_category"], "Extreme")
 
 
 class InventoryReadOnlyAPITests(TestCase):
@@ -531,8 +921,10 @@ class AdminDataManagementAPITests(TestCase):
     def test_observation_api_requires_eligible_dataset_and_spatial_resolution(self):
         self.client.force_authenticate(self.admin)
         pending_dataset = self.create_observation_dataset(
-            approval_status="PENDING",
+            approval_status="APPROVED",
         )
+        pending_dataset.source.approval_status = "PENDING"
+        pending_dataset.source.save(update_fields=["approval_status"])
         inactive_dataset = self.create_observation_dataset(is_active=False)
 
         pending_response = self.client.post(
@@ -679,7 +1071,7 @@ class AdminDataManagementAPITests(TestCase):
             data_class="observed",
             spatial_resolution="city",
             retrieved_at=timezone.now(),
-            is_active=True,
+            is_active=False,
         )
         Dataset.objects.create(
             source=approved,
@@ -790,6 +1182,8 @@ class OpenMeteoIngestionTests(TestCase):
         self.sample_payload = {
             "latitude": 28.998,
             "longitude": 77.718,
+            "timezone": "Asia/Kolkata",
+            "utc_offset_seconds": 19800,
             "daily_units": {
                 "time": "iso8601",
                 "temperature_2m_mean": "°C",
@@ -824,6 +1218,7 @@ class OpenMeteoIngestionTests(TestCase):
         dataset = Dataset.objects.get(pk=summary["dataset_id"])
         self.assertEqual(dataset.data_class, "derived")
         self.assertTrue(dataset.is_active)
+        self.assertFalse(dataset.assessment_eligible)
         self.assertIn("Open-Meteo", dataset.dataset_name)
 
         observations = IndicatorObservation.objects.filter(dataset=dataset)
@@ -866,6 +1261,47 @@ class OpenMeteoIngestionTests(TestCase):
         self.assertEqual(IndicatorObservation.objects.count(), 4)
 
     @patch("apps.datasets.services.open_meteo_import.urlopen")
+    def test_import_deduplicates_measurements_when_response_metadata_changes(
+        self,
+        mock_urlopen,
+    ):
+        first_payload = {**self.sample_payload, "generationtime_ms": 1.1}
+        second_payload = {**self.sample_payload, "generationtime_ms": 2.2}
+
+        def response_for(payload):
+            response = MagicMock()
+            response.read.return_value = json.dumps(payload).encode("utf-8")
+            response.__enter__.return_value = response
+            return response
+
+        mock_urlopen.side_effect = [
+            response_for(first_payload),
+            response_for(second_payload),
+        ]
+
+        from apps.datasets.services.open_meteo_import import import_open_meteo_period
+
+        arguments = {
+            "area_id": self.area.pk,
+            "period_start": date(2026, 11, 18),
+            "period_end": date(2026, 11, 19),
+        }
+        first_summary = import_open_meteo_period(**arguments)
+        second_summary = import_open_meteo_period(**arguments)
+
+        self.assertNotEqual(
+            DataIngestionRun.objects.get(pk=first_summary["ingestion_run_id"])
+            .response_hash,
+            DataIngestionRun.objects.get(pk=second_summary["ingestion_run_id"])
+            .response_hash,
+        )
+        self.assertEqual(second_summary["dataset_created"], False)
+        self.assertEqual(second_summary["imported"], 0)
+        self.assertEqual(second_summary["skipped_existing"], 4)
+        self.assertEqual(Dataset.objects.count(), 1)
+        self.assertEqual(IndicatorObservation.objects.count(), 4)
+
+    @patch("apps.datasets.services.open_meteo_import.urlopen")
     def test_dry_run_does_not_persist_records(self, mock_urlopen):
         mock_response = MagicMock()
         mock_response.read.return_value = json.dumps(self.sample_payload).encode("utf-8")
@@ -891,6 +1327,8 @@ class OpenMeteoIngestionTests(TestCase):
         payload = {
             "latitude": 28.998,
             "longitude": 77.718,
+            "timezone": "Asia/Kolkata",
+            "utc_offset_seconds": 19800,
             "daily_units": {
                 "time": "iso8601",
                 "temperature_2m_mean": "°C",
@@ -969,3 +1407,70 @@ class OpenMeteoIngestionTests(TestCase):
         )
 
         self.assertEqual(IndicatorObservation.objects.count(), 4)
+
+
+class InventoryQueryValidationAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.student = get_user_model().objects.create_user(
+            username="inv-student",
+            password="test-only-password",
+        )
+        self.admin = get_user_model().objects.create_user(
+            username="inv-admin",
+            password="test-only-password",
+            is_staff=True,
+        )
+
+    def test_invalid_integer_query_params_return_400_on_inventory_lists(self):
+        self.client.force_authenticate(user=self.student)
+
+        bad_source = self.client.get(reverse("dataset-list"), {"source_id": "abc"})
+        self.assertEqual(bad_source.status_code, 400)
+        self.assertEqual(bad_source.data["error"]["code"], "INVALID_QUERY_PARAMETER")
+
+        bad_area = self.client.get(
+            reverse("indicator-observation-list"),
+            {"area_id": "0"},
+        )
+        self.assertEqual(bad_area.status_code, 400)
+        self.assertEqual(bad_area.data["error"]["code"], "INVALID_QUERY_PARAMETER")
+
+        bad_dataset = self.client.get(
+            reverse("indicator-observation-list"),
+            {"dataset_id": "-3"},
+        )
+        self.assertEqual(bad_dataset.status_code, 400)
+        self.assertEqual(bad_dataset.data["error"]["code"], "INVALID_QUERY_PARAMETER")
+
+    def test_invalid_date_query_params_return_400_on_inventory_lists(self):
+        self.client.force_authenticate(user=self.student)
+
+        bad_start = self.client.get(
+            reverse("indicator-observation-list"),
+            {"period_start": "2026-13-45"},
+        )
+        self.assertEqual(bad_start.status_code, 400)
+        self.assertEqual(bad_start.data["error"]["code"], "INVALID_QUERY_PARAMETER")
+
+        bad_end = self.client.get(
+            reverse("indicator-observation-list"),
+            {"period_end": "not-a-date"},
+        )
+        self.assertEqual(bad_end.status_code, 400)
+        self.assertEqual(bad_end.data["error"]["code"], "INVALID_QUERY_PARAMETER")
+
+    def test_invalid_query_params_return_400_on_admin_inventory_endpoints(self):
+        self.client.force_authenticate(user=self.admin)
+
+        admin_bad_source = self.client.get(
+            reverse("admin-dataset-list"),
+            {"source_id": "invalid"},
+        )
+        self.assertEqual(admin_bad_source.status_code, 400)
+
+        admin_bad_obs = self.client.get(
+            reverse("admin-observation-list"),
+            {"area_id": "xyz", "period_start": "2026-99-99"},
+        )
+        self.assertEqual(admin_bad_obs.status_code, 400)

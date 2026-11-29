@@ -11,11 +11,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "border border-fuchsia-300/30 bg-gradient-to-r from-ultraviolet via-neon-fuchsia to-thermal-orange text-white shadow-[0_12px_32px_rgba(168,85,247,0.24)]",
+    "border border-primary-blue/20 bg-gradient-to-r from-primary to-primary-grad-end text-on-primary shadow-[0_8px_20px_-4px_rgba(41,152,244,0.28)]",
   secondary:
-    "border border-cyan-300/20 bg-cyan-300/10 text-cyan-100",
+    "border border-border-subtle bg-muted-bg text-primary-text hover:bg-light-blue",
   ghost:
-    "border border-transparent bg-transparent text-slate-300",
+    "border border-transparent bg-transparent text-secondary-text hover:bg-muted-bg hover:text-primary-text",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -36,7 +36,7 @@ export function Button({
     <button
       type={type}
       className={[
-        "hs-interactive inline-flex items-center justify-center gap-2 rounded-xl font-semibold",
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-150 ease-out",
         "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         variantStyles[variant],
         sizeStyles[size],

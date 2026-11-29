@@ -8,12 +8,12 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  purple: "border-violet-300/20 bg-violet-400/10 text-violet-200",
-  cyan: "border-cyan-300/20 bg-cyan-400/10 text-cyan-200",
-  orange: "border-orange-300/20 bg-orange-400/10 text-orange-200",
-  red: "border-red-300/20 bg-red-400/10 text-red-200",
-  green: "border-emerald-300/20 bg-emerald-400/10 text-emerald-200",
-  neutral: "border-slate-300/15 bg-slate-400/10 text-slate-300",
+  purple: "border-light-blue bg-light-blue text-primary",
+  cyan: "border-light-blue bg-light-blue text-primary",
+  orange: "border-warning/20 bg-warning-bg text-warning-text",
+  red: "border-danger/20 bg-danger-bg text-danger-text",
+  green: "border-success/20 bg-success-bg text-success-text",
+  neutral: "border-border-subtle bg-muted-bg text-secondary-text",
 };
 
 export function Badge({
@@ -25,7 +25,7 @@ export function Badge({
   return (
     <span
       className={[
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
         variantStyles[variant],
         className,
       ].join(" ")}

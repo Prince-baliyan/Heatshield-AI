@@ -322,3 +322,39 @@ class IndicatorDataQualityDatabaseTests(TestCase):
         self.assertTrue(
             any("do not align" in reason for reason in readiness["readiness_reasons"])
         )
+
+    def test_area_readiness_flags_out_of_bounds_values(self):
+        today = timezone.localdate()
+        aligned_date = today - timedelta(days=1)
+
+        IndicatorObservation.objects.create(
+            area=self.area,
+            dataset=self.dataset,
+            indicator_code="AIR_TEMPERATURE",
+            period_start=aligned_date,
+            period_end=aligned_date,
+            raw_value_numeric=Decimal("18.4"),
+            raw_unit="degree_celsius",
+            quality_status="VALID",
+        )
+        IndicatorObservation.objects.create(
+            area=self.area,
+            dataset=self.dataset,
+            indicator_code="RELATIVE_HUMIDITY",
+            period_start=aligned_date,
+            period_end=aligned_date,
+            raw_value_numeric=Decimal("73.0"),
+            raw_unit="percent",
+            quality_status="VALID",
+        )
+
+        readiness = compute_area_readiness(self.area)
+        self.assertFalse(readiness["is_assessment_ready"])
+        self.assertEqual(readiness["readiness_status"], "NOT_READY")
+        self.assertEqual(readiness["freshness_status"], "FRESH")
+        self.assertTrue(
+            any(
+                "outside provisional normalization bounds" in reason
+                for reason in readiness["readiness_reasons"]
+            )
+        )

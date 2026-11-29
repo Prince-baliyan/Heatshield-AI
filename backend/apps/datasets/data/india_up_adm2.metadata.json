@@ -1,0 +1,22 @@
+{
+  "provider": "geoBoundaries",
+  "source_name": "geoBoundaries gbOpen India ADM2",
+  "official_source": "https://www.geoboundaries.org/api/current/gbOpen/IND/ADM2/",
+  "source_download": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM2/geoBoundaries-IND-ADM2_simplified.geojson",
+  "license": "Open Data Commons Open Database License 1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "attribution": "\u00a9 geoBoundaries / William & Mary geoLab; underlying source: Pathways Data Pvt. Ltd., lgdirectory.gov.in",
+  "boundary_id": "IND-ADM2-76128533",
+  "administrative_level": "ADM2",
+  "canonical_name": "District",
+  "represented_year": "2021",
+  "source_update_date": "2023-01-19",
+  "crs": "EPSG:4326",
+  "district_count": 75,
+  "invalid_geometry_count": 0,
+  "filter": "District representative points matched against the simplified Uttar Pradesh ADM1 geometry",
+  "limitations": [
+    "Administrative vintage and district names require official confirmation for operational use",
+    "This file is for mapping context only and does not claim district weather coverage"
+  ]
+}

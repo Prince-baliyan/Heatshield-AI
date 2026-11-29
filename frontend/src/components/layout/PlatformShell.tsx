@@ -9,8 +9,14 @@ interface PlatformShellProps {
 export function PlatformShell({ children }: PlatformShellProps) {
   return (
     <div className="min-h-screen text-slate-100">
+      <a
+        href="#main-content"
+        className="hs-skip-link"
+      >
+        Skip to content
+      </a>
       <Navbar />
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <Footer />
     </div>
   );

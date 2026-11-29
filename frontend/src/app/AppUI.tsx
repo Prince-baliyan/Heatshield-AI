@@ -14,14 +14,14 @@ export function PageHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+    <div className="hs-page-header mb-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <p className="hs-eyebrow">{eyebrow}</p>
-        <h1 className="hs-display mt-2 text-3xl font-bold text-slate-50 sm:text-4xl">
+        <p className="mb-1 text-sm font-medium text-secondary-text">{eyebrow}</p>
+        <h1 className="font-display text-[28px] font-bold leading-9 tracking-[-0.3px] text-primary-text sm:text-4xl">
           {title}
         </h1>
         {description && (
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-secondary-text sm:text-base">
             {description}
           </p>
         )}
@@ -35,9 +35,9 @@ export function LoadingPanel({ label = "Loading live data…" }: { label?: strin
   return (
     <Card className="space-y-4 p-6" role="status" aria-live="polite">
       <span className="sr-only">{label}</span>
-      <div className="h-3 w-40 animate-pulse rounded bg-white/10" />
-      <div className="h-3 w-3/4 animate-pulse rounded bg-white/[0.07]" />
-      <div className="h-3 w-1/2 animate-pulse rounded bg-white/[0.05]" />
+      <div className="h-3 w-40 animate-pulse rounded bg-muted-bg" />
+      <div className="h-3 w-3/4 animate-pulse rounded bg-muted-bg" />
+      <div className="h-3 w-1/2 animate-pulse rounded bg-muted-bg" />
     </Card>
   );
 }
@@ -54,8 +54,8 @@ export function ErrorPanel({
       ? error.message
       : "The request could not be completed.";
   return (
-    <Card className="border-red-300/20 p-6">
-      <p role="alert" className="text-sm leading-6 text-red-100">
+    <Card className="border-danger/20 bg-danger-bg p-6">
+      <p role="alert" className="text-sm leading-6 text-danger-text">
         {message}
       </p>
       {retry && (
@@ -80,9 +80,9 @@ export function EmptyState({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-5 py-10 text-center">
-      <p className="font-semibold text-slate-200">{title}</p>
-      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-400">
+    <div className="rounded-xl border border-dashed border-border-subtle bg-card-bg px-5 py-10 text-center">
+      <p className="font-semibold text-primary-text">{title}</p>
+      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-secondary-text">
         {detail}
       </p>
     </div>
@@ -152,6 +152,11 @@ export function formatCategory(value: string | null) {
     : "—";
 }
 
+export function formatAreaType(areaType: string | null | undefined) {
+  const normalized = typeof areaType === "string" ? areaType.trim() : "";
+  return normalized || "unspecified";
+}
+
 export function formatDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
@@ -165,18 +170,23 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/8">
-      <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-        <thead className="bg-white/[0.035] text-xs uppercase tracking-wide text-slate-400">
+    <div
+      role="region"
+      aria-label="Scrollable data table"
+      tabIndex={0}
+      className="hs-table-scroll max-w-full min-w-0 overflow-x-auto rounded-xl border border-border-subtle bg-card-bg"
+    >
+      <table className="hs-data-table w-full min-w-[680px] border-collapse text-left text-sm text-primary-text">
+        <thead className="border-b border-border-subtle bg-muted-bg text-xs tracking-wide text-secondary-text">
           <tr>
             {headers.map((header) => (
-              <th key={header} className="px-4 py-3 font-semibold">
+              <th key={header} scope="col" className="px-4 py-3 font-semibold">
                 {header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/8">{children}</tbody>
+        <tbody className="divide-y divide-border-subtle">{children}</tbody>
       </table>
     </div>
   );

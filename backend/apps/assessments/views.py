@@ -1,14 +1,15 @@
 import csv
 import hashlib
-import io
 import json
 import logging
 import re
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 from rest_framework import status
 from rest_framework.authentication import BasicAuthentication, SessionAuthentication
 from rest_framework.pagination import PageNumberPagination
@@ -17,16 +18,24 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cities.models import Area
+from .district_engine import (
+    create_district_assessment,
+    list_state_districts,
+    preview_district_assessment,
+)
 from .engine import AssessmentConfigurationError, assess_area
 from .models import (
     AssessmentIdempotencyRecord,
     AssessmentRun,
+    DistrictAssessment,
     RecommendationRule,
 )
 from .serializers import (
     AssessmentRecommendationSerializer,
     AssessmentRunSerializer,
     CreateAssessmentSerializer,
+    CreateDistrictAssessmentSerializer,
+    DistrictAssessmentSerializer,
     RecommendationRuleSerializer,
     ordered_recommendation_queryset,
 )
@@ -41,6 +50,7 @@ def _request_fingerprint(validated_data):
         validated_data,
         sort_keys=True,
         separators=(",", ":"),
+        default=str,
     ).encode("utf-8")
     return hashlib.sha256(canonical_payload).hexdigest()
 
@@ -56,7 +66,7 @@ def _assessment_queryset():
     return (
         AssessmentRun.objects.select_related("area", "area__city")
         .prefetch_related(
-            "assessment_indicators",
+            "assessment_indicators__source_observation__dataset__source",
             Prefetch(
                 "assessment_recommendations",
                 queryset=ordered_recommendation_queryset(),
@@ -143,7 +153,10 @@ class AssessmentCollectionView(AssessmentAPIView):
                 return self._replay_or_conflict(existing_record, fingerprint)
         area = (
             Area.objects.select_related("city")
-            .filter(pk=serializer.validated_data["area_id"])
+            .filter(
+                pk=serializer.validated_data["area_id"],
+                city__status="ACTIVE",
+            )
             .first()
         )
         if area is None:
@@ -160,6 +173,7 @@ class AssessmentCollectionView(AssessmentAPIView):
                     scenario_id=serializer.validated_data.get("scenario"),
                     user=request.user,
                     assessment_mode=serializer.validated_data["assessment_mode"],
+                    observation_date=serializer.validated_data.get("observation_date"),
                 )
             else:
                 with transaction.atomic():
@@ -169,6 +183,7 @@ class AssessmentCollectionView(AssessmentAPIView):
                         scenario_id=serializer.validated_data.get("scenario"),
                         user=request.user,
                         assessment_mode=serializer.validated_data["assessment_mode"],
+                        observation_date=serializer.validated_data.get("observation_date"),
                     )
                     AssessmentIdempotencyRecord.objects.create(
                         user=request.user,
@@ -291,7 +306,7 @@ class AssessmentHistoryView(AssessmentAPIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, area_id):
-        if not Area.objects.filter(pk=area_id).exists():
+        if not Area.objects.filter(pk=area_id, city__status="ACTIVE").exists():
             return _error(
                 "AREA_NOT_FOUND",
                 "The requested area does not exist.",
@@ -308,7 +323,7 @@ class LatestAreaAssessmentView(AssessmentAPIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, area_id):
-        area = Area.objects.filter(pk=area_id).first()
+        area = Area.objects.filter(pk=area_id, city__status="ACTIVE").first()
         if area is None:
             return _error(
                 "AREA_NOT_FOUND",
@@ -350,6 +365,29 @@ class RecommendationRuleListView(AssessmentAPIView):
 class AssessmentExportView(AssessmentAPIView):
     permission_classes = (IsAuthenticated,)
 
+    @staticmethod
+    def _csv_safe_cell(value):
+        if value is None:
+            return ""
+        if isinstance(value, (int, float, Decimal)):
+            return value
+        text = str(value)
+        stripped = text.lstrip()
+        if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r"):
+            # Keep valid signed finite numbers unquoted; prefix potential spreadsheet formulas.
+            try:
+                parsed = Decimal(stripped)
+                if parsed.is_finite():
+                    return text
+            except (InvalidOperation, ValueError):
+                pass
+            return f"'{text}"
+        return text
+
+    @classmethod
+    def _write_csv_row(cls, writer, row):
+        writer.writerow([cls._csv_safe_cell(cell) for cell in row])
+
     def perform_content_negotiation(self, request, force=False):
         from rest_framework.renderers import JSONRenderer
         return JSONRenderer(), "application/json"
@@ -374,6 +412,12 @@ class AssessmentExportView(AssessmentAPIView):
                 status.HTTP_400_BAD_REQUEST,
             )
 
+        recommendations = getattr(
+            run,
+            "_ordered_assessment_recommendations",
+            run.assessment_recommendations.all(),
+        )
+
         if export_format == "csv":
             response = HttpResponse(content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = (
@@ -381,222 +425,508 @@ class AssessmentExportView(AssessmentAPIView):
             )
             writer = csv.writer(response)
 
-            writer.writerow(["# HeatShield AI — Assessment Report"])
-            writer.writerow(["Assessment ID", run.pk])
-            writer.writerow(["Area", run.area.area_name])
-            writer.writerow([
-                "City",
-                f"{run.area.city.name}, {run.area.city.state_name} ({run.area.city.country_code})",
-            ])
+            self._write_csv_row(writer, ["# HeatShield AI — Assessment Report"])
+            self._write_csv_row(writer, ["Assessment ID", run.pk])
+            self._write_csv_row(writer, ["Area", run.area.area_name])
+            self._write_csv_row(
+                writer,
+                [
+                    "City",
+                    f"{run.area.city.name}, {run.area.city.state_name} ({run.area.city.country_code})",
+                ],
+            )
             coords = (
                 f"{run.area.latitude}, {run.area.longitude}"
                 if run.area.latitude is not None
                 else "Not stored"
             )
-            writer.writerow(["Representative Coordinates", coords])
-            writer.writerow(["Vulnerability Score", run.score if run.score is not None else "—"])
-            writer.writerow(["Risk Category", run.risk_category or "—"])
-            writer.writerow(["Status", run.status])
-            writer.writerow(["Data Class", run.data_class])
-            writer.writerow([
-                "Data Coverage (%)",
-                f"{run.data_coverage}%" if run.data_coverage is not None else "—",
-            ])
-            writer.writerow(["Assessment Timestamp", run.run_at.isoformat()])
-            writer.writerow(["Method Version", run.method_version])
-            writer.writerow(["Configuration Version", run.configuration_version])
+            self._write_csv_row(writer, ["Representative Coordinates", coords])
+            self._write_csv_row(
+                writer,
+                ["Vulnerability Score", run.score if run.score is not None else "NOT CALCULATED"],
+            )
+            self._write_csv_row(
+                writer,
+                ["Risk Category", run.risk_category or "NOT CALCULATED"],
+            )
+            self._write_csv_row(writer, ["Status", run.status])
+            self._write_csv_row(writer, ["Data Class", run.data_class])
+            self._write_csv_row(
+                writer,
+                [
+                    "Data Coverage (%)",
+                    f"{run.data_coverage}%" if run.data_coverage is not None else "NOT AVAILABLE",
+                ],
+            )
+            self._write_csv_row(writer, ["Assessment Timestamp", run.run_at.isoformat()])
+            self._write_csv_row(writer, ["Method Version", run.method_version])
+            self._write_csv_row(writer, ["Configuration Version", run.configuration_version])
             writer.writerow([])
 
-            writer.writerow(["# Indicator Breakdown"])
-            writer.writerow([
-                "Indicator Code",
-                "Input Numeric Value",
-                "Normalized Value",
-                "Weight",
-                "Contribution",
-                "Quality Status",
-                "Explanation",
-            ])
+            self._write_csv_row(writer, ["# Indicator Breakdown"])
+            self._write_csv_row(
+                writer,
+                [
+                    "Indicator Code",
+                    "Input Numeric Value",
+                    "Normalized Value",
+                    "Weight",
+                    "Contribution",
+                    "Quality Status",
+                    "Explanation",
+                ],
+            )
             for ind in run.assessment_indicators.all():
                 val = (
                     ind.input_value_numeric
                     if ind.input_value_numeric is not None
-                    else (ind.input_value_text or "—")
+                    else (ind.input_value_text or "NOT AVAILABLE")
                 )
-                writer.writerow([
-                    ind.indicator_code,
-                    val,
-                    ind.normalized_value if ind.normalized_value is not None else "—",
-                    ind.weight_used if ind.weight_used is not None else "—",
-                    ind.contribution if ind.contribution is not None else "—",
-                    ind.quality_status,
-                    ind.explanation,
-                ])
+                self._write_csv_row(
+                    writer,
+                    [
+                        ind.indicator_code,
+                        val,
+                        ind.normalized_value if ind.normalized_value is not None else "NOT CALCULATED",
+                        ind.weight_used if ind.weight_used is not None else "NOT CALCULATED",
+                        ind.contribution if ind.contribution is not None else "NOT CALCULATED",
+                        ind.quality_status,
+                        ind.explanation,
+                    ],
+                )
             writer.writerow([])
 
-            writer.writerow(["# Action Recommendations"])
-            writer.writerow([
-                "Priority",
-                "Rule Code",
-                "Title",
-                "Recommendation Guidance",
-                "Trigger Explanation",
-            ])
-            recommendations = getattr(
-                run,
-                "_ordered_assessment_recommendations",
-                run.assessment_recommendations.all(),
+            self._write_csv_row(writer, ["# Action Recommendations"])
+            self._write_csv_row(
+                writer,
+                [
+                    "Priority",
+                    "Rule Code",
+                    "Title",
+                    "Recommendation Guidance",
+                    "Trigger Explanation",
+                ],
             )
             for rec in recommendations:
-                snapshot = rec.rule_snapshot or {}
-                writer.writerow([
-                    snapshot.get(
-                        "priority",
-                        rec.recommendation_rule.priority
-                        if rec.recommendation_rule
-                        else "—",
-                    ),
-                    snapshot.get(
-                        "rule_code",
-                        rec.recommendation_rule.rule_code
-                        if rec.recommendation_rule
-                        else "—",
-                    ),
-                    snapshot.get(
-                        "title",
-                        rec.recommendation_rule.title
-                        if rec.recommendation_rule
-                        else "—",
-                    ),
-                    snapshot.get(
-                        "recommendation_text",
-                        rec.recommendation_rule.recommendation_text
-                        if rec.recommendation_rule
-                        else "—",
-                    ),
-                    rec.trigger_explanation or "—",
-                ])
+                snapshot = rec.rule_snapshot if isinstance(rec.rule_snapshot, dict) else {}
+                self._write_csv_row(
+                    writer,
+                    [
+                        snapshot.get("priority", "—"),
+                        snapshot.get("rule_code", "—"),
+                        snapshot.get("title", "—"),
+                        snapshot.get("recommendation_text", "—"),
+                        rec.trigger_explanation or "—",
+                    ],
+                )
             writer.writerow([])
 
-            writer.writerow(["# Disclaimers & Limitations"])
-            writer.writerow([
-                "Methodology Disclaimer",
-                "Provisional heat-impact decision-support demonstration. "
-                "Not scientifically validated for clinical diagnosis, casualty prediction, or emergency dispatch.",
-            ])
-            writer.writerow([
-                "Geometry Limitation",
-                "Point markers represent populated-place coordinates only; "
-                "ward boundary polygons are neither stored nor invented.",
-            ])
+            self._write_csv_row(writer, ["# Disclaimers & Limitations"])
+            for warning in run.assessment_warnings or []:
+                self._write_csv_row(writer, ["Assessment Warning", warning])
+            self._write_csv_row(
+                writer,
+                [
+                    "Methodology Disclaimer",
+                    "Provisional heat-impact decision-support demonstration. "
+                    "Not scientifically validated for clinical diagnosis, casualty prediction, or emergency dispatch.",
+                ],
+            )
+            self._write_csv_row(
+                writer,
+                [
+                    "Geometry Limitation",
+                    "Point markers represent populated-place coordinates only; "
+                    "ward boundary polygons are neither stored nor invented.",
+                ],
+            )
             return response
 
-        # HTML / Printable report
-        html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>HeatShield AI Report - Assessment #{run.pk}</title>
-  <style>
-    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; background: #fff; margin: 0; padding: 2rem; }}
-    @media print {{ body {{ padding: 0; }} .no-print {{ display: none; }} }}
-    .header {{ border-bottom: 2px solid #0284c7; padding-bottom: 1rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; }}
-    .title {{ font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; }}
-    .subtitle {{ font-size: 0.875rem; color: #64748b; margin-top: 0.25rem; }}
-    .grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }}
-    .metric-card {{ border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 0.75rem 1rem; }}
-    .metric-label {{ font-size: 0.75rem; color: #64748b; text-transform: uppercase; }}
-    .metric-value {{ font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem; }}
-    table {{ width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.875rem; }}
-    th, td {{ border: 1px solid #e2e8f0; padding: 0.5rem 0.75rem; text-align: left; }}
-    th {{ background: #f8fafc; font-weight: 600; color: #475569; }}
-    .section-title {{ font-size: 1.125rem; font-weight: 600; color: #0f172a; margin-top: 1.5rem; margin-bottom: 0.75rem; }}
-    .disclaimer {{ background: #fffbeb; border: 1px solid #fef3c7; border-radius: 0.5rem; padding: 0.75rem 1rem; font-size: 0.75rem; color: #92400e; margin-top: 2rem; }}
-    .print-btn {{ background: #0284c7; color: #fff; border: none; padding: 0.5rem 1rem; border-radius: 0.375rem; font-size: 0.875rem; font-weight: 500; cursor: pointer; }}
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1 class="title">HeatShield AI Assessment Report</h1>
-      <p class="subtitle">{run.area.area_name} ({run.area.city.name}, {run.area.city.state_name}) · Generated {run.run_at.strftime('%Y-%m-%d %H:%M UTC')}</p>
-    </div>
-    <div class="no-print">
-      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
-    </div>
-  </div>
+        unit_by_code = {
+            "AIR_TEMPERATURE": "°C",
+            "APPARENT_TEMPERATURE": "°C",
+            "RELATIVE_HUMIDITY": "%",
+            "WIND_SPEED": "km/h",
+        }
+        sources_seen = []
+        datasets_seen = []
+        periods_seen = []
+        retrieved_seen = []
+        missing_or_stale = []
+        indicators_context = []
 
-  <div class="grid">
-    <div class="metric-card">
-      <div class="metric-label">Vulnerability Score</div>
-      <div class="metric-value">{run.score if run.score is not None else '—'}</div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Risk Category</div>
-      <div class="metric-value" style="font-size: 1rem;">{(run.risk_category or '—').replace('_', ' ').title()}</div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Status</div>
-      <div class="metric-value" style="font-size: 1rem;">{run.status.replace('_', ' ')}</div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Data Coverage</div>
-      <div class="metric-value">{f"{run.data_coverage}%" if run.data_coverage is not None else '—'}</div>
-    </div>
-  </div>
+        for ind in run.assessment_indicators.all():
+            obs = ind.source_observation
+            obs_unit = unit_by_code.get(ind.indicator_code, "")
+            if ind.input_value_numeric is not None:
+                num_str = f"{float(ind.input_value_numeric):g}"
+                value_display = f"{num_str} {obs_unit}".strip()
+            elif ind.input_value_text:
+                value_display = ind.input_value_text
+            else:
+                value_display = "NOT AVAILABLE"
 
-  <h2 class="section-title">Contributing Indicators</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Indicator</th>
-        <th>Input Value</th>
-        <th>Normalized (0–1)</th>
-        <th>Weight</th>
-        <th>Contribution</th>
-        <th>Quality Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      {''.join(f'''<tr>
-        <td><strong>{ind.indicator_code}</strong></td>
-        <td>{ind.input_value_numeric if ind.input_value_numeric is not None else (ind.input_value_text or '—')}</td>
-        <td>{ind.normalized_value if ind.normalized_value is not None else '—'}</td>
-        <td>{ind.weight_used if ind.weight_used is not None else '—'}</td>
-        <td>{ind.contribution if ind.contribution is not None else '—'}</td>
-        <td>{ind.quality_status}</td>
-      </tr>''' for ind in run.assessment_indicators.all())}
-    </tbody>
-  </table>
+            if ind.quality_status != "VALID":
+                missing_or_stale.append(f"{ind.indicator_code} ({ind.quality_status})")
 
-  <h2 class="section-title">Mitigation & Action Recommendations</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Priority</th>
-        <th>Action</th>
-        <th>Description</th>
-        <th>Diagnostic Trigger</th>
-      </tr>
-    </thead>
-    <tbody>
-      {''.join(f'''<tr>
-        <td><strong>{(rec.rule_snapshot or {{}}).get('priority', rec.recommendation_rule.priority if rec.recommendation_rule else '—').upper()}</strong></td>
-        <td>{(rec.rule_snapshot or {{}}).get('title', rec.recommendation_rule.title if rec.recommendation_rule else '—')}</td>
-        <td>{(rec.rule_snapshot or {{}}).get('recommendation_text', rec.recommendation_rule.recommendation_text if rec.recommendation_rule else '—')}</td>
-        <td style="font-size: 0.75rem; color: #64748b;">{rec.trigger_explanation or '—'}</td>
-      </tr>''' for rec in getattr(run, '_ordered_assessment_recommendations', run.assessment_recommendations.all()))}
-    </tbody>
-  </table>
+            if obs is not None and obs.dataset_id:
+                src_name = obs.dataset.source.source_name
+                ds_name = obs.dataset.dataset_name
+                period_str = (
+                    f"{obs.period_start} to {obs.period_end}"
+                    if obs.period_start and obs.period_end
+                    else "Unspecified"
+                )
+                ret_dt = obs.retrieved_at or obs.dataset.retrieved_at
+                ret_str = ret_dt.strftime("%Y-%m-%d %H:%M UTC") if ret_dt else "Not recorded"
+                if src_name not in sources_seen:
+                    sources_seen.append(src_name)
+                if ds_name not in datasets_seen:
+                    datasets_seen.append(ds_name)
+                if period_str not in periods_seen:
+                    periods_seen.append(period_str)
+                if ret_str not in retrieved_seen:
+                    retrieved_seen.append(ret_str)
+            else:
+                exp = ind.explanation or ""
+                if " / " in exp and ": " in exp:
+                    after_colon = exp.split(": ", 1)[1]
+                    src_part = after_colon.split(";")[0]
+                    if " / " in src_part:
+                        s_name, d_name = src_part.split(" / ", 1)
+                        if s_name.strip() and s_name.strip() not in sources_seen:
+                            sources_seen.append(s_name.strip())
+                        if d_name.strip() and d_name.strip() not in datasets_seen:
+                            datasets_seen.append(d_name.strip())
+                m_period = re.search(r"period\s+([^.]+)", exp)
+                if m_period and m_period.group(1).strip() not in periods_seen:
+                    periods_seen.append(m_period.group(1).strip())
 
-  <div class="disclaimer">
-    <strong>Decision-Support Notice & Limitations:</strong>
-    This document is produced by HeatShield AI ({run.method_version}) as a provisional decision-support prototype.
-    It does not constitute clinical medical advice, mortality forecasting, or automated municipal dispatch.
-    Representative coordinates ({run.area.latitude or '—'}, {run.area.longitude or '—'}) denote populated-place points only;
-    municipal and ward polygons are not stored and are never invented.
-  </div>
-</body>
-</html>"""
-        response = HttpResponse(html, content_type="text/html; charset=utf-8")
-        return response
+            indicators_context.append(
+                {
+                    "code": ind.indicator_code,
+                    "value": value_display,
+                    "value_display": value_display,
+                    "normalized_value": (
+                        str(ind.normalized_value)
+                        if ind.normalized_value is not None
+                        else "NOT CALCULATED"
+                    ),
+                    "weight_used": (
+                        str(ind.weight_used)
+                        if ind.weight_used is not None
+                        else "NOT CALCULATED"
+                    ),
+                    "contribution": (
+                        str(ind.contribution)
+                        if ind.contribution is not None
+                        else "NOT CALCULATED"
+                    ),
+                    "quality_status": ind.quality_status,
+                    "explanation": ind.explanation,
+                }
+            )
+
+        recommendations_context = []
+        for rec in recommendations:
+            snapshot = rec.rule_snapshot if isinstance(rec.rule_snapshot, dict) else {}
+            recommendations_context.append(
+                {
+                    "priority": str(snapshot.get("priority", "—")).upper(),
+                    "title": snapshot.get("title", "—"),
+                    "recommendation_text": snapshot.get("recommendation_text", "—"),
+                    "trigger_explanation": rec.trigger_explanation or "—",
+                }
+            )
+
+        is_insufficient = run.status == "INSUFFICIENT_DATA" or run.score is None
+        warnings_list = list(run.assessment_warnings or [])
+
+        html = render_to_string(
+            "assessments/export_report.html",
+            {
+                "run": run,
+                "area_name": run.area.area_name,
+                "city_name": run.area.city.name,
+                "state_name": run.area.city.state_name,
+                "generated_at": run.run_at.strftime("%Y-%m-%d %H:%M UTC"),
+                "score_display": f"{run.score:.2f}" if run.score is not None else "NOT CALCULATED",
+                "risk_category_display": (
+                    run.risk_category.replace("_", " ").title()
+                    if run.risk_category
+                    else "NOT CALCULATED"
+                ),
+                "category_is_provisional": bool(run.risk_category),
+                "status_display": run.status.replace("_", " "),
+                "is_insufficient": is_insufficient,
+                "data_class": run.data_class,
+                "data_class_display": (run.data_class or "unavailable").replace("_", " ").upper(),
+                "is_illustrative": run.data_class == "illustrative",
+                "coverage_display": (
+                    f"{run.data_coverage}%" if run.data_coverage is not None else "NOT AVAILABLE"
+                ),
+                "indicators": indicators_context,
+                "recommendations": recommendations_context,
+                "warnings": warnings_list,
+                "missing_or_stale_indicators": missing_or_stale,
+                "provenance": {
+                    "sources_display": ", ".join(sources_seen) if sources_seen else "No eligible source recorded",
+                    "datasets_display": ", ".join(datasets_seen) if datasets_seen else "No eligible dataset recorded",
+                    "periods_display": ", ".join(periods_seen) if periods_seen else "Unspecified",
+                    "retrieved_display": ", ".join(retrieved_seen) if retrieved_seen else "Not recorded on stored observations",
+                },
+                "method_version": run.method_version,
+                "configuration_version": run.configuration_version,
+                "latitude_display": run.area.latitude if run.area.latitude is not None else "Not stored",
+                "longitude_display": run.area.longitude if run.area.longitude is not None else "Not stored",
+            },
+        )
+        return HttpResponse(html, content_type="text/html; charset=utf-8")
+
+
+class DistrictAssessmentMetaView(AssessmentAPIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        state_name = request.query_params.get("state", "Uttar Pradesh").strip()
+        if state_name.lower() != "uttar pradesh":
+            return _error(
+                "UNSUPPORTED_STATE",
+                "Only Uttar Pradesh districts are configured.",
+                status.HTTP_404_NOT_FOUND,
+            )
+        return Response(list_state_districts(state_name))
+
+
+class DistrictAssessmentPreviewView(AssessmentAPIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        district_id = (request.query_params.get("district_id") or "").strip()
+        if not district_id:
+            return _error(
+                "MISSING_DISTRICT_ID",
+                "district_id query parameter is required.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        raw_horizon = request.query_params.get("horizon", "24")
+        if raw_horizon not in {"24", "48", "72"}:
+            return _error(
+                "INVALID_HORIZON",
+                "horizon must be 24, 48, or 72.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            payload = preview_district_assessment(district_id, horizon_hours=int(raw_horizon))
+        except ValueError as error:
+            return _error("DISTRICT_NOT_FOUND", str(error), status.HTTP_404_NOT_FOUND)
+        return Response(payload)
+
+
+class DistrictAssessmentCollectionView(AssessmentAPIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        queryset = DistrictAssessment.objects.all()
+        if not (request.user.is_staff or request.user.is_superuser):
+            queryset = queryset.filter(user=request.user)
+        district_id = (request.query_params.get("district_id") or "").strip()
+        if district_id:
+            queryset = queryset.filter(district_id=district_id)
+        paginator = AssessmentPagination()
+        page = paginator.paginate_queryset(queryset.order_by("-run_at", "-pk"), request, view=self)
+        serializer = DistrictAssessmentSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+    def post(self, request):
+        serializer = CreateDistrictAssessmentSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _error(
+                "INVALID_REQUEST",
+                "District assessment request validation failed.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
+        data = serializer.validated_data
+        try:
+            run = create_district_assessment(
+                district_id=data["district_id"],
+                user=request.user,
+                assessment_mode=data["assessment_mode"],
+                horizon_hours=int(data.get("horizon_hours") or 24),
+                observation_date=data.get("observation_date"),
+            )
+        except ValueError as error:
+            return _error("DISTRICT_NOT_FOUND", str(error), status.HTTP_404_NOT_FOUND)
+        return Response(
+            DistrictAssessmentSerializer(run).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DistrictAssessmentDetailView(AssessmentAPIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, pk):
+        queryset = DistrictAssessment.objects.all()
+        if not (request.user.is_staff or request.user.is_superuser):
+            queryset = queryset.filter(user=request.user)
+        run = queryset.filter(pk=pk).first()
+        if run is None:
+            return _error(
+                "DISTRICT_ASSESSMENT_NOT_FOUND",
+                "The requested district assessment does not exist.",
+                status.HTTP_404_NOT_FOUND,
+            )
+        return Response(DistrictAssessmentSerializer(run).data)
+
+
+class DistrictAssessmentExportView(AssessmentAPIView):
+    permission_classes = (IsAuthenticated,)
+
+    def perform_content_negotiation(self, request, force=False):
+        from rest_framework.renderers import JSONRenderer
+        return JSONRenderer(), "application/json"
+
+    def get(self, request, pk):
+        queryset = DistrictAssessment.objects.all()
+        if not (request.user.is_staff or request.user.is_superuser):
+            queryset = queryset.filter(user=request.user)
+        run = queryset.filter(pk=pk).first()
+        if run is None:
+            return _error(
+                "DISTRICT_ASSESSMENT_NOT_FOUND",
+                "The requested district assessment does not exist.",
+                status.HTTP_404_NOT_FOUND,
+            )
+
+        export_format = request.query_params.get("format", "csv").lower()
+        if export_format not in ("csv", "html", "pdf"):
+            return _error(
+                "INVALID_EXPORT_FORMAT",
+                "Supported export formats are 'csv' and 'html'.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+        payload = DistrictAssessmentSerializer(run).data
+        hz = payload["environmental_heat_hazard"]
+        hv = payload["human_vulnerability"]
+        is_insufficient = run.status == "INSUFFICIENT_DATA"
+
+        if export_format == "csv":
+            response = HttpResponse(content_type="text/csv; charset=utf-8")
+            response["Content-Disposition"] = (
+                f'attachment; filename="heatshield-district-assessment-{run.pk}.csv"'
+            )
+            writer = csv.writer(response)
+            write = AssessmentExportView._write_csv_row
+            write(writer, ["# HeatShield AI — Statewide District Assessment Report"])
+            write(writer, ["District Assessment ID", run.pk])
+            write(writer, ["State", run.state_name])
+            write(writer, ["District", run.district_name])
+            write(writer, ["ADM2 ID", run.district_id])
+            write(writer, ["Mode", run.assessment_mode])
+            write(writer, ["Status", run.status])
+            write(writer, ["Data Class", run.data_class])
+            write(writer, ["Heat Hazard Risk Zone", hz["risk_zone"] if not is_insufficient else "NOT CALCULATED"])
+            write(writer, ["Heat Hazard Category", hz["risk_category"] if not is_insufficient else "NOT CALCULATED"])
+            write(writer, ["Air Temperature (C)", hz["temperature_c"] if hz["temperature_c"] is not None else "NOT AVAILABLE"])
+            write(writer, ["Apparent Temperature (C)", hz["apparent_temperature_c"] if hz["apparent_temperature_c"] is not None else "NOT AVAILABLE"])
+            write(writer, ["Relative Humidity (%)", hz["relative_humidity_percent"] if hz["relative_humidity_percent"] is not None else "NOT AVAILABLE"])
+            write(writer, ["Wind Speed (km/h)", hz["wind_speed_kmh"] if hz["wind_speed_kmh"] is not None else "NOT AVAILABLE"])
+            write(writer, ["Heat Index NWS (C)", hz["heat_index_c"] if hz["heat_index_c"] is not None else "NOT CALCULATED"])
+            write(writer, ["Weather Source", hz["weather_source"] or "Unavailable"])
+            write(writer, ["WorldPop Status", hv["status"]])
+            write(writer, ["Total Population", hv["total_population"] if hv["total_population"] is not None else "NO DATA"])
+            write(writer, ["Population Density (/km2)", hv["population_density"] if hv["population_density"] is not None else "NO DATA"])
+            write(writer, ["Separation Note", hv["separation_note"]])
+            return response
+
+        def fmt_num(val, suffix="", decimals=1):
+            if val is None:
+                return "NOT AVAILABLE"
+            return f"{float(val):.{decimals}f}{suffix}"
+
+        def fmt_pop(val):
+            if val is None:
+                return "NO DATA"
+            return f"{round(float(val)):,}"
+
+        readiness_blocker = (
+            payload["readiness_details"].get("blocker")
+            if isinstance(payload.get("readiness_details"), dict)
+            else None
+        ) or "Required verified observations or samples were unavailable."
+
+        mode_extra = (
+            f" ({run.horizon_hours}h)"
+            if run.horizon_hours
+            else f" ({run.observation_date})"
+            if run.observation_date
+            else ""
+        )
+        html = render_to_string(
+            "assessments/district_export_report.html",
+            {
+                "run": run,
+                "mode_display": f"{run.assessment_mode}{mode_extra}",
+                "generated_at": run.run_at.strftime("%Y-%m-%d %H:%M UTC"),
+                "is_insufficient": is_insufficient,
+                "readiness_blocker": readiness_blocker,
+                "risk_display": (
+                    f"{hz['risk_zone']} — {hz['risk_category']}"
+                    if not is_insufficient
+                    else "NOT CALCULATED"
+                ),
+                "heat_index_display": (
+                    f"{float(hz['heat_index_c']):.1f} °C"
+                    if hz["heat_index_c"] is not None
+                    else "NOT CALCULATED"
+                ),
+                "data_class_display": (run.data_class or "unavailable").replace("_", " ").upper(),
+                "coverage_display": (
+                    f"{run.data_coverage}%" if run.data_coverage is not None else "0%"
+                ),
+                "temp_display": fmt_num(hz["temperature_c"], " °C"),
+                "apparent_display": fmt_num(hz["apparent_temperature_c"], " °C"),
+                "humidity_display": fmt_num(hz["relative_humidity_percent"], "%"),
+                "wind_display": fmt_num(hz["wind_speed_kmh"], " km/h"),
+                "weather_source_display": hz["weather_source"] or "Unavailable",
+                "weather_timestamp_display": hz["weather_timestamp"] or "Unavailable",
+                "weather_retrieved_display": hz["weather_retrieved_at"] or "Unavailable",
+                "spatial_display": f"{hz['spatial_method'] or '—'} ({hz['valid_sample_count']}/{hz['sample_point_count']} pts)",
+                "demo_year": hv.get("data_year") or 2025,
+                "demo_status": hv["status"],
+                "total_pop_display": fmt_pop(hv["total_population"]),
+                "pop_density_display": (
+                    f"{round(float(hv['population_density'])):,} /km²"
+                    if hv["population_density"] is not None
+                    else "NO DATA"
+                ),
+                "children_display": (
+                    f"{fmt_pop(hv['children_population'])} ({hv['children_percentage']}%)"
+                    if hv["children_population"] is not None
+                    else "NO DATA"
+                ),
+                "working_display": (
+                    f"{fmt_pop(hv['working_age_population'])} ({hv['working_age_percentage']}%)"
+                    if hv["working_age_population"] is not None
+                    else "NO DATA"
+                ),
+                "elderly_display": (
+                    f"{fmt_pop(hv['elderly_population'])} ({hv['elderly_percentage']}%)"
+                    if hv["elderly_population"] is not None
+                    else "NO DATA"
+                ),
+                "vulnerable_display": (
+                    f"{hv['vulnerable_percentage']}%"
+                    if hv["vulnerable_percentage"] is not None
+                    else "NO DATA"
+                ),
+                "demo_source_display": f"{hv['source']} · Retrieved: {hv['retrieved_at'] or 'Unavailable'}",
+                "separation_note": hv["separation_note"],
+                "recommendations": payload["recommendations"],
+                "warnings": payload["warnings"],
+            },
+        )
+        return HttpResponse(html, content_type="text/html; charset=utf-8")

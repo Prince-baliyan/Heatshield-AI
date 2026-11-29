@@ -42,6 +42,7 @@ class IndicatorDefinition:
     lower_bound: Decimal
     upper_bound: Decimal
     weight: Decimal
+    direction: str = "direct"
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,10 @@ class ScoringConfiguration:
                 raise ValueError(
                     f"Scoring indicator {indicator.code!r} weight must be non-negative."
                 )
+            if indicator.direction not in {"direct", "inverse"}:
+                raise ValueError(
+                    f"Scoring indicator {indicator.code!r} direction must be 'direct' or 'inverse'."
+                )
             total_weight += weight
 
         if total_weight <= 0:
@@ -137,6 +142,7 @@ class ScoringConfiguration:
                     "lower_bound": str(indicator.lower_bound),
                     "upper_bound": str(indicator.upper_bound),
                     "weight": str(indicator.weight),
+                    "direction": indicator.direction,
                 }
                 for indicator in self.indicators
             ],
@@ -171,6 +177,7 @@ class ScoringConfiguration:
                     "lower_bound": str(indicator.lower_bound),
                     "upper_bound": str(indicator.upper_bound),
                     "weight": str(indicator.weight),
+                    "direction": indicator.direction,
                 }
                 for indicator in self.indicators
             ],
@@ -195,6 +202,7 @@ class AssessmentInput:
     data_class: str | None
     provenance: str
     period: str
+    source_observation: IndicatorObservation | None = None
 
 
 @dataclass(frozen=True)
@@ -306,14 +314,22 @@ def _decimal(value: Any) -> Decimal | None:
 def _latest_observation_inputs(
     area: Area,
     assessment_mode: str = "current",
+    observation_date=None,
 ) -> tuple[list[AssessmentInput], bool, tuple[str, ...]]:
-    eligible_rows = list(
-        IndicatorObservation.objects.filter(
-            area=area,
-            indicator_code__in=DEFINITIONS_BY_CODE,
-            dataset__is_active=True,
-            dataset__source__approval_status__iexact="APPROVED",
+    queryset = IndicatorObservation.objects.filter(
+        area=area,
+        indicator_code__in=DEFINITIONS_BY_CODE,
+        dataset__is_active=True,
+        dataset__assessment_eligible=True,
+        dataset__source__approval_status__iexact="APPROVED",
+    )
+    if observation_date is not None:
+        queryset = queryset.filter(
+            period_start__lte=observation_date,
+            period_end__gte=observation_date,
         )
+    eligible_rows = list(
+        queryset
         .select_related("dataset", "dataset__source")
         .order_by(
             "indicator_code",
@@ -413,6 +429,7 @@ def _latest_observation_inputs(
                     f"{row.dataset.source.source_name} / {row.dataset.dataset_name}"
                 ),
                 period=period,
+                source_observation=row,
             )
         )
 
@@ -456,6 +473,14 @@ def _demo_provider_inputs(
     area: Area,
     scenario_id: str | None = None,
 ) -> tuple[list[AssessmentInput], dict[str, Any]]:
+    if not getattr(settings, "DEMO_MODE_ENABLED", False):
+        raise AssessmentConfigurationError(
+            "Illustrative demo assessments are disabled. Use persisted observations."
+        )
+    if str(getattr(settings, "HEATSHIELD_ENVIRONMENT", "development")).strip().lower() == "production":
+        raise AssessmentConfigurationError(
+            "Illustrative demo assessments are unavailable in the production environment."
+        )
     if area.area_type != "city":
         raise AssessmentConfigurationError(
             "Demo weather assessment requires a city-level area."
@@ -466,7 +491,7 @@ def _demo_provider_inputs(
         )
 
     try:
-        payload = get_weather_provider().fetch_weather(
+        payload = get_weather_provider("demo").fetch_weather(
             area.city.name,
             scenario_id=scenario_id,
         )
@@ -633,11 +658,24 @@ def score_inputs(
                 f"{definition.code} excluded because it is outside the provisional "
                 f"normalization bounds."
             )
+        elif definition.upper_bound <= definition.lower_bound:
+            raise AssessmentConfigurationError(
+                f"Scoring indicator {definition.code!r} has an invalid normalization range."
+            )
         else:
-            normalized = (
+            raw_normalized = (
                 (item.numeric_value - definition.lower_bound)
                 / (definition.upper_bound - definition.lower_bound)
-            ).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+            )
+            adjusted_normalized = (
+                Decimal("1") - raw_normalized
+                if definition.direction == "inverse"
+                else raw_normalized
+            )
+            normalized = adjusted_normalized.quantize(
+                Decimal("0.0001"),
+                rounding=ROUND_HALF_UP,
+            )
             weight_used = definition.weight
             contribution = (normalized * definition.weight).quantize(
                 Decimal("0.0001"),
@@ -734,6 +772,7 @@ def assess_area(
     scenario_id: str | None = None,
     user=None,
     assessment_mode: str = "current",
+    observation_date=None,
 ) -> AssessmentRun:
     validate_area_for_assessment(area)
     provider_snapshot = None
@@ -758,6 +797,7 @@ def assess_area(
         inputs, periods_aligned, input_warnings = _latest_observation_inputs(
             area,
             assessment_mode=assessment_mode,
+            observation_date=observation_date,
         )
     else:
         raise AssessmentConfigurationError("Assessment source must be demo or observations.")
@@ -792,9 +832,15 @@ def assess_area(
             status=result.status,
             run_at=timezone.now(),
         )
+        source_observations_by_code = {
+            item.code: item.source_observation
+            for item in inputs
+            if item.source_observation is not None
+        }
         indicator_snapshots = [
             AssessmentIndicator(
                 assessment_run=run,
+                source_observation=source_observations_by_code.get(item.code),
                 indicator_code=item.code,
                 input_value_numeric=item.numeric_value,
                 input_value_text=item.text_value,

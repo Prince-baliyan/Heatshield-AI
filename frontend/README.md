@@ -25,15 +25,16 @@ python manage.py migrate
 python manage.py runserver 127.0.0.1:8000
 ```
 
-The public landing page does not expose the assessment workspace. The API
-client and reusable workspace component remain available for future application
-integration; authentication and an authenticated application area are not yet
-implemented. Backend weather responses and assessments marked `illustrative`
-are demos, not observed or verified real-world conditions. Assessment methods
-and categories are provisional; consult the backend warnings and data class
-alongside any result.
+The React application includes:
+- Public landing page (`/`) explaining the prototype scope and data transparency rules.
+- Authentication pages (`/login`, `/register`) backed by Django session cookies and CSRF protection.
+- Protected application workspace (`/app/*`) with overview analytics, assessment creation (`demo` illustrative scenarios and `observations` in `current` or `historical` mode), persisted assessment detail and CSV/HTML export, locations & OpenStreetMap representative point view, area comparison, role-aware data catalog/admin CRUD (`data-sources`, `datasets`, `observations`), and profile activity.
 
-Production build:
+Backend weather responses and assessments marked `illustrative` are synthetic demos, not observed or verified real-world conditions. Assessment methods and categories are provisional; consult the backend warnings and data class alongside any result.
+
+Type check, production build, and tests:
 ```bash
+npm run typecheck
 npm run build
+npm test
 ```
